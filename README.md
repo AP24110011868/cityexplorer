@@ -1,61 +1,57 @@
 # CityExplorer
 
-CityExplorer is a MERN-based urban travel planner for exploring cities, organizing attractions, saving favorites, planning visits, and collecting travel memories through reviews and photos.
+CityExplorer is a full-stack travel planner for organizing cities, attractions, reviews, saved places, and visit bookings in one workspace.
+
+## Overview
+
+The app is built as a React frontend with an Express backend. It supports user authentication, attraction discovery, personal trip planning, community-style reviews, and a lightweight weather preview for saved cities.
 
 ## Features
 
-- User registration and login with JWT authentication
-- City management with country, description, best visiting time, and coordinates
-- Attraction management with category, timings, ticket price, and map link
-- Search and filter attractions by keyword and category
-- Reviews and photo gallery links for each attraction
-- Favorites system for saving interesting places
+- User registration and login with JWT-based authentication
+- Personal dashboard with counts for cities, attractions, reviews, favorites, and bookings
+- City management with country, description, best time to visit, and map coordinates
+- Attraction management with category, location, timings, ticket price, and map links
+- Search and category filtering for attractions
+- Reviews and photo links for each attraction
+- Favorites system for saving places for later
 - Booking planner with visit date, travelers, notes, and status
-- Dashboard summary cards for cities, attractions, reviews, favorites, and bookings
-- Weather preview for cities with coordinates
+- Weather preview using Open-Meteo when coordinates are available
 
 ## Tech Stack
 
 - Frontend: React, Axios, CSS
-- Backend: Node.js, Express.js
-- Database: MongoDB, Mongoose
+- Backend: Node.js, Express
 - Authentication: JWT, bcryptjs
+- Local persistence: JSON file-backed demo database
+
+## Current Backend Note
+
+The current backend uses a local demo database stored at `backend/.dist/demo-db.json`.
+
+That means:
+
+- you can run the project locally without setting up MongoDB
+- data is stored on your machine inside the repo's backend output folder
+- this is convenient for demos, but for production deployment you should move to a real database
 
 ## Project Structure
 
 ```text
 cityexplorer/
 ├── backend/
-│   ├── frontend/        # React app
-│   ├── models/          # Mongoose schemas
-│   ├── server.js        # Express API
-│   └── .env             # MongoDB connection string
+│   ├── .dist/                # Local demo database
+│   ├── frontend/             # React frontend
+│   ├── models/               # Legacy model files kept in the project
+│   ├── package.json
+│   └── server.js             # Express API
+├── .gitignore
 └── README.md
 ```
 
-## Database Collections
+## Run Locally
 
-- `users`
-- `cities`
-- `attractions`
-- `reviews`
-- `photos`
-- `favorites`
-- `bookings`
-
-## Setup
-
-### 1. Start MongoDB
-
-Make sure MongoDB is running locally.
-
-Example connection string in `backend/.env`:
-
-```env
-MONGO_URI=mongodb://127.0.0.1:27017/cityExplorer
-```
-
-### 2. Start the backend
+### 1. Start the backend
 
 ```bash
 cd backend
@@ -63,13 +59,15 @@ npm install
 npm start
 ```
 
-Backend runs on:
+Backend runs at:
 
 ```text
-http://localhost:8000
+http://127.0.0.1:8000
 ```
 
-### 3. Start the frontend
+### 2. Start the frontend
+
+Open a second terminal:
 
 ```bash
 cd backend/frontend
@@ -77,10 +75,31 @@ npm install
 npm start
 ```
 
-Frontend runs on:
+Frontend usually runs at:
 
 ```text
 http://localhost:3000
+```
+
+If port `3000` is busy, React will offer another port like `3001` or `3002`.
+
+## Available Scripts
+
+### Backend
+
+```bash
+cd backend
+npm start
+npm run check
+```
+
+### Frontend
+
+```bash
+cd backend/frontend
+npm start
+npm test -- --watchAll=false
+npm run build
 ```
 
 ## Main API Routes
@@ -90,6 +109,10 @@ http://localhost:3000
 - `POST /register`
 - `POST /login`
 - `GET /profile`
+
+### Dashboard
+
+- `GET /dashboard`
 
 ### Cities
 
@@ -132,19 +155,16 @@ http://localhost:3000
 - `PUT /bookings/:id`
 - `DELETE /bookings/:id`
 
-## Notes
+## Suggested Next Steps Before Deployment
 
-- Weather uses Open-Meteo when city coordinates are available.
-- Maps are currently handled through stored map links and coordinate-based external map opening.
-- Photos are stored as image URLs in this version.
+- Add screenshots to the README
+- Replace the demo JSON database with MongoDB Atlas or another hosted database
+- Move secrets like the JWT secret to environment variables
+- Add a production API base URL configuration for the frontend
+- Deploy the frontend and backend separately
 
-## Submission Summary
+## GitHub Repository
 
-This project demonstrates:
+Repository:
 
-- Full-stack MERN development
-- JWT authentication
-- CRUD operations across multiple collections
-- Tourism-focused data modeling
-- Travel planning and community contribution features
-
+[https://github.com/AP24110011868/cityexplorer](https://github.com/AP24110011868/cityexplorer)
