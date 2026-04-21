@@ -1,50 +1,66 @@
 # CityExplorer
 
-CityExplorer is a full-stack travel planner for organizing cities, attractions, reviews, saved places, and visit bookings in one workspace.
+CityExplorer is a full-stack travel planning project built to keep city notes, attractions, reviews, saved places, and bookings in one place.
 
-## Overview
+Instead of jumping between maps, notes, and random links, the idea behind this project is to make trip planning feel more organized and easier to revisit later.
 
-The app is built as a React frontend with an Express backend. It supports user authentication, attraction discovery, personal trip planning, community-style reviews, and a lightweight weather preview for saved cities.
+## Why I Built This
 
-## Features
+I wanted to build a travel-focused full-stack project that felt practical instead of just being another CRUD app. CityExplorer started as a way to combine a few useful ideas in one product:
 
-- User registration and login with JWT-based authentication
+- saving cities I want to explore
+- storing attraction details with timing and pricing
+- collecting reviews and photo references
+- keeping track of planned visits
+
+It gave me a chance to work on authentication, API design, state management, filtering, and a more presentation-focused UI in the same project.
+
+## What The App Does
+
+- lets users register and log in
+- create and manage cities
+- add attractions inside each city
+- search and filter attractions
+- save attractions to favorites
+- add reviews and photo links
+- plan visits with booking details
+- show a quick weather preview for cities with coordinates
+
+## Project Highlights
+
 - Personal dashboard with counts for cities, attractions, reviews, favorites, and bookings
-- City management with country, description, best time to visit, and map coordinates
-- Attraction management with category, location, timings, ticket price, and map links
-- Search and category filtering for attractions
-- Reviews and photo links for each attraction
-- Favorites system for saving places for later
-- Booking planner with visit date, travelers, notes, and status
-- Weather preview using Open-Meteo when coordinates are available
+- Attraction filtering by search text and category
+- Booking flow that turns saved places into a usable trip plan
+- Reviews and photo references attached to individual attractions
+- Cleaner frontend redesign to make the app feel more like a travel product
 
 ## Tech Stack
 
 - Frontend: React, Axios, CSS
 - Backend: Node.js, Express
 - Authentication: JWT, bcryptjs
-- Local persistence: JSON file-backed demo database
+- Data storage: local JSON demo database
 
-## Current Backend Note
+## Current Backend Setup
 
-The current backend uses a local demo database stored at `backend/.dist/demo-db.json`.
+Right now the backend uses a local demo database stored in:
 
-That means:
+```text
+backend/.dist/demo-db.json
+```
 
-- you can run the project locally without setting up MongoDB
-- data is stored on your machine inside the repo's backend output folder
-- this is convenient for demos, but for production deployment you should move to a real database
+This makes the project easy to run locally without extra setup, but it is still a demo-style persistence layer. Before production deployment, the next improvement would be moving the backend to a real hosted database such as MongoDB Atlas.
 
-## Project Structure
+## Folder Structure
 
 ```text
 cityexplorer/
 ├── backend/
-│   ├── .dist/                
-│   ├── frontend/             
-│   ├── models/               
+│   ├── .dist/
+│   ├── frontend/
+│   ├── models/
 │   ├── package.json
-│   └── server.js             
+│   └── server.js
 ├── .gitignore
 └── README.md
 ```
@@ -59,7 +75,7 @@ npm install
 npm start
 ```
 
-Backend runs at:
+Backend:
 
 ```text
 http://127.0.0.1:8000
@@ -75,15 +91,15 @@ npm install
 npm start
 ```
 
-Frontend usually runs at:
+Frontend:
 
 ```text
 http://localhost:3000
 ```
 
-If port `3000` is busy, React will offer another port like `3001` or `3002`.
+If port `3000` is already in use, React will offer another port such as `3001` or `3002`.
 
-## Available Scripts
+## Scripts
 
 ### Backend
 
@@ -155,16 +171,21 @@ npm run build
 - `PUT /bookings/:id`
 - `DELETE /bookings/:id`
 
-## Suggested Next Steps Before Deployment
+## What I Learned
 
-- Add screenshots to the README
-- Replace the demo JSON database with MongoDB Atlas or another hosted database
-- Move secrets like the JWT secret to environment variables
-- Add a production API base URL configuration for the frontend
-- Deploy the frontend and backend separately
+- how to structure a frontend around connected entities like cities, attractions, reviews, and bookings
+- how to manage authenticated user flows across multiple screens
+- how small UI changes can completely change how a project feels on GitHub
+- how important it is for project documentation to match the real codebase
 
-## GitHub Repository
+## What I Would Improve Next
 
-Repository:
+- replace the demo JSON database with MongoDB Atlas
+- move secrets fully into environment variables
+- add screenshots to the README
+- prepare a production-ready API base URL setup
+- deploy frontend and backend
+
+## Repository
 
 [https://github.com/AP24110011868/cityexplorer](https://github.com/AP24110011868/cityexplorer)
