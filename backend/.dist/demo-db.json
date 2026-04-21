@@ -1,0 +1,78 @@
+{
+  "users": [
+    {
+      "_id": "fdc77c70-0e1f-40e2-9cbc-bc618fcafafc",
+      "createdAt": "2026-04-14T13:45:29.955Z",
+      "updatedAt": "2026-04-14T13:45:29.955Z",
+      "name": "Venkateshwara",
+      "email": "venky@gmail.com",
+      "password": "$2b$10$62IiyAl9HpupFHP2qW19pub2Ri.UAFUcdzoKbAQr3mRJJg9qjnORm"
+    },
+    {
+      "_id": "dc53ac20-30cc-4908-843f-389783ee4a74",
+      "createdAt": "2026-04-14T14:14:14.948Z",
+      "updatedAt": "2026-04-14T14:14:14.948Z",
+      "name": "MADINENI SRI HARI",
+      "email": "sriharimadineni126@gmail.com",
+      "password": "$2b$10$XXqkN3/vJ6wUrtWk9QNmQufxnVEFnaI7DmXsd6S4s8.Qbe4hjNjmq"
+    },
+    {
+      "_id": "bcddfc6b-66ad-4963-aba3-f8583dfd799a",
+      "createdAt": "2026-04-21T17:04:04.762Z",
+      "updatedAt": "2026-04-21T17:04:04.762Z",
+      "name": "Heeranya",
+      "email": "heeranya@gmail.com",
+      "password": "$2b$10$//g5cbj5kg60oUWqBHlokOtbNuXKPJ2WabOXMCehhs.QX0QgWQG4i"
+    },
+    {
+      "_id": "b206f690-a5f1-439e-839a-c86c8a4797e2",
+      "createdAt": "2026-04-21T17:04:35.018Z",
+      "updatedAt": "2026-04-21T17:04:35.018Z",
+      "name": "Heeranya",
+      "email": "heeranyav@gmail.com",
+      "password": "$2b$10$v8QTxUzDjrrqAWywfQ/6bezcIe2LBPnl6AhZq3lvQ.eOdoWk/r3ge"
+    },
+    {
+      "_id": "a0d008fc-ef9e-450b-8fa0-51a9660df123",
+      "createdAt": "2026-04-21T17:15:50.164Z",
+      "updatedAt": "2026-04-21T17:15:50.164Z",
+      "name": "heeranya1",
+      "email": "heeranya1@gmail.com",
+      "password": "$2b$10$8.wG/Ud.Q5XZKfr9B1IlruI6sgMxjibQO3uJIlAxARjRcKTst//Xq"
+    }
+  ],
+  "cities": [
+    {
+      "_id": "e242b028-92e0-4112-9f05-e8f21443a49c",
+      "createdAt": "2026-04-14T14:16:28.444Z",
+      "updatedAt": "2026-04-14T14:16:28.444Z",
+      "name": "khammam",
+      "country": "india",
+      "description": "fygy7ugkfgvu",
+      "bestTimeToVisit": "9:00",
+      "latitude": null,
+      "longitude": null,
+      "userId": "dc53ac20-30cc-4908-843f-389783ee4a74"
+    }
+  ],
+  "attractions": [
+    {
+      "_id": "b22c945b-c9d4-452d-b171-fdf45aef0a50",
+      "createdAt": "2026-04-14T14:17:00.503Z",
+      "updatedAt": "2026-04-14T14:17:00.503Z",
+      "cityId": "e242b028-92e0-4112-9f05-e8f21443a49c",
+      "userId": "dc53ac20-30cc-4908-843f-389783ee4a74",
+      "name": "hgyjgi7gu",
+      "description": "hbhbju",
+      "category": "gyyuguy7tg",
+      "location": "hbgyugbukg",
+      "timings": "222",
+      "ticketPrice": "521",
+      "mapUrl": "juhuhlh"
+    }
+  ],
+  "reviews": [],
+  "photos": [],
+  "favorites": [],
+  "bookings": []
+}

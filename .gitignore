@@ -1,0 +1,10 @@
+node_modules/
+build/
+.DS_Store
+
+backend/node_modules/
+backend/.env
+
+backend/frontend/node_modules/
+backend/frontend/build/
+npm-debug.log*
