@@ -40,11 +40,11 @@ That means:
 ```text
 cityexplorer/
 ├── backend/
-│   ├── .dist/                # Local demo database
-│   ├── frontend/             # React frontend
-│   ├── models/               # Legacy model files kept in the project
+│   ├── .dist/                
+│   ├── frontend/             
+│   ├── models/               
 │   ├── package.json
-│   └── server.js             # Express API
+│   └── server.js             
 ├── .gitignore
 └── README.md
 ```
