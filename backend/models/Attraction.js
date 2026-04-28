@@ -7,10 +7,6 @@ const attractionSchema = new mongoose.Schema(
       ref: "City",
       required: true
     },
-    userId: {
-      type: String,
-      required: true
-    },
     name: {
       type: String,
       required: true,
@@ -28,7 +24,7 @@ const attractionSchema = new mongoose.Schema(
     },
     location: {
       type: String,
-      default: "",
+      required: true,
       trim: true
     },
     timings: {
@@ -45,6 +41,10 @@ const attractionSchema = new mongoose.Schema(
       type: String,
       default: "",
       trim: true
+    },
+    distanceKm: {
+      type: Number,
+      default: null
     }
   },
   {

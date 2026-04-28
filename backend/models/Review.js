@@ -2,13 +2,14 @@ const mongoose = require("mongoose");
 
 const reviewSchema = new mongoose.Schema(
   {
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true
+    },
     attractionId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Attraction",
-      required: true
-    },
-    userId: {
-      type: String,
       required: true
     },
     rating: {

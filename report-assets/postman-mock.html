@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>API Testing Interface Mock</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0f1115;
+        --panel: #171a21;
+        --panel-2: #1e232c;
+        --panel-3: #242b36;
+        --border: rgba(255, 255, 255, 0.08);
+        --text: #f3f5f7;
+        --muted: #97a1af;
+        --accent: #ff6c37;
+        --green: #28c76f;
+        --blue: #53a6ff;
+        --code: #d7e0ea;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+          "Segoe UI", sans-serif;
+        background:
+          radial-gradient(circle at top right, rgba(83, 166, 255, 0.08), transparent 25%),
+          radial-gradient(circle at bottom left, rgba(255, 108, 55, 0.08), transparent 24%),
+          var(--bg);
+        color: var(--text);
+      }
+
+      .canvas {
+        width: 1600px;
+        min-height: 980px;
+        margin: 0 auto;
+        padding: 26px;
+      }
+
+      .app {
+        border: 1px solid var(--border);
+        border-radius: 24px;
+        overflow: hidden;
+        background: linear-gradient(180deg, #131720, #101319);
+        box-shadow: 0 28px 80px rgba(0, 0, 0, 0.45);
+      }
+
+      .topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 18px 22px;
+        background: #0d1015;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-size: 22px;
+        font-weight: 700;
+      }
+
+      .brand-badge {
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(135deg, #ff7f4d, #ff5b1f);
+        color: white;
+        font-weight: 800;
+      }
+
+      .workspace {
+        color: var(--muted);
+        font-size: 14px;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+
+      .request-shell {
+        padding: 18px 20px 0;
+      }
+
+      .request-tabs {
+        display: flex;
+        gap: 10px;
+        margin-bottom: 16px;
+      }
+
+      .request-tab {
+        padding: 10px 16px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.04);
+        color: var(--muted);
+        font-size: 14px;
+        font-weight: 600;
+      }
+
+      .request-tab.active {
+        background: rgba(255, 108, 55, 0.14);
+        color: #ffd9ca;
+        border: 1px solid rgba(255, 108, 55, 0.3);
+      }
+
+      .request-bar {
+        display: grid;
+        grid-template-columns: 150px minmax(0, 1fr) 140px;
+        gap: 14px;
+        align-items: center;
+      }
+
+      .method {
+        height: 58px;
+        border-radius: 16px;
+        background: var(--panel-2);
+        border: 1px solid var(--border);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #6bf0af;
+        font-size: 21px;
+        font-weight: 800;
+        letter-spacing: 0.03em;
+      }
+
+      .url {
+        height: 58px;
+        border-radius: 16px;
+        background: var(--panel-2);
+        border: 1px solid var(--border);
+        display: flex;
+        align-items: center;
+        padding: 0 20px;
+        color: var(--text);
+        font-size: 22px;
+        font-family: "SFMono-Regular", Menlo, Consolas, monospace;
+      }
+
+      .send {
+        height: 58px;
+        border-radius: 16px;
+        background: linear-gradient(135deg, #ff7b47, #ff5d22);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-size: 21px;
+        font-weight: 800;
+        letter-spacing: 0.03em;
+      }
+
+      .meta-tabs {
+        display: flex;
+        gap: 24px;
+        padding: 18px 4px 16px;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .meta-tab {
+        font-size: 16px;
+        font-weight: 600;
+        color: var(--muted);
+        position: relative;
+      }
+
+      .meta-tab.active {
+        color: var(--text);
+      }
+
+      .meta-tab.active::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: -17px;
+        height: 3px;
+        border-radius: 999px;
+        background: var(--accent);
+      }
+
+      .body {
+        display: grid;
+        grid-template-columns: 420px minmax(0, 1fr);
+        gap: 0;
+        min-height: 700px;
+      }
+
+      .sidebar {
+        border-right: 1px solid var(--border);
+        background: rgba(255, 255, 255, 0.015);
+      }
+
+      .section {
+        padding: 24px;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .section h3 {
+        margin: 0 0 14px;
+        font-size: 20px;
+      }
+
+      .kv {
+        display: grid;
+        gap: 12px;
+      }
+
+      .kv-row {
+        display: grid;
+        grid-template-columns: 120px 1fr;
+        align-items: center;
+        gap: 14px;
+        padding: 12px 14px;
+        border-radius: 14px;
+        background: var(--panel);
+        border: 1px solid var(--border);
+      }
+
+      .kv-row .key {
+        color: var(--muted);
+        font-weight: 600;
+      }
+
+      .kv-row .value {
+        color: var(--text);
+        font-family: "SFMono-Regular", Menlo, Consolas, monospace;
+        font-size: 14px;
+        word-break: break-word;
+      }
+
+      .response {
+        display: flex;
+        flex-direction: column;
+      }
+
+      .response-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 24px 24px 18px;
+      }
+
+      .response-title {
+        font-size: 24px;
+        font-weight: 700;
+      }
+
+      .status-group {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+      }
+
+      .status-pill,
+      .mini-pill {
+        border-radius: 999px;
+        padding: 8px 14px;
+        font-size: 14px;
+        font-weight: 700;
+      }
+
+      .status-pill {
+        background: rgba(40, 199, 111, 0.14);
+        color: #8ef2ba;
+        border: 1px solid rgba(40, 199, 111, 0.24);
+      }
+
+      .mini-pill {
+        background: rgba(83, 166, 255, 0.1);
+        color: #9dcbff;
+        border: 1px solid rgba(83, 166, 255, 0.2);
+      }
+
+      .response-tabs {
+        display: flex;
+        gap: 18px;
+        padding: 0 24px 16px;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .response-tab {
+        color: var(--muted);
+        font-weight: 600;
+      }
+
+      .response-tab.active {
+        color: var(--text);
+      }
+
+      .code-wrap {
+        padding: 24px;
+        flex: 1;
+      }
+
+      pre {
+        margin: 0;
+        padding: 26px;
+        border-radius: 20px;
+        background: #0c0f14;
+        border: 1px solid rgba(255, 255, 255, 0.06);
+        color: var(--code);
+        font-size: 24px;
+        line-height: 1.7;
+        font-family: "SFMono-Regular", Menlo, Consolas, monospace;
+        white-space: pre-wrap;
+      }
+
+      .json-key {
+        color: #8fc5ff;
+      }
+
+      .json-string {
+        color: #ffd28a;
+      }
+
+      .footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0 24px 24px;
+        color: var(--muted);
+        font-size: 14px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="canvas">
+      <div class="app">
+        <div class="topbar">
+          <div class="brand">
+            <span class="brand-badge">P</span>
+            <span>Postman</span>
+          </div>
+          <div class="workspace">CityExplorer API Workspace</div>
+        </div>
+
+        <div class="request-shell">
+          <div class="request-tabs">
+            <div class="request-tab active">Cities API</div>
+            <div class="request-tab">Attractions API</div>
+            <div class="request-tab">Reviews API</div>
+          </div>
+
+          <div class="request-bar">
+            <div class="method">GET</div>
+            <div class="url">http://localhost:8000/cities</div>
+            <div class="send">Send</div>
+          </div>
+
+          <div class="meta-tabs">
+            <div class="meta-tab">Params</div>
+            <div class="meta-tab active">Headers</div>
+            <div class="meta-tab">Body</div>
+            <div class="meta-tab">Authorization</div>
+          </div>
+        </div>
+
+        <div class="body">
+          <aside class="sidebar">
+            <div class="section">
+              <h3>Headers</h3>
+              <div class="kv">
+                <div class="kv-row">
+                  <div class="key">Accept</div>
+                  <div class="value">application/json</div>
+                </div>
+                <div class="kv-row">
+                  <div class="key">User-Agent</div>
+                  <div class="value">PostmanRuntime/7.43.0</div>
+                </div>
+                <div class="kv-row">
+                  <div class="key">Cache-Control</div>
+                  <div class="value">no-cache</div>
+                </div>
+                <div class="kv-row">
+                  <div class="key">Host</div>
+                  <div class="value">localhost:8000</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="section">
+              <h3>Request Info</h3>
+              <div class="kv">
+                <div class="kv-row">
+                  <div class="key">Method</div>
+                  <div class="value">GET</div>
+                </div>
+                <div class="kv-row">
+                  <div class="key">Protocol</div>
+                  <div class="value">HTTP/1.1</div>
+                </div>
+                <div class="kv-row">
+                  <div class="key">Environment</div>
+                  <div class="value">Local Development</div>
+                </div>
+              </div>
+            </div>
+          </aside>
+
+          <section class="response">
+            <div class="response-top">
+              <div class="response-title">Response</div>
+              <div class="status-group">
+                <div class="status-pill">200 OK</div>
+                <div class="mini-pill">148 ms</div>
+                <div class="mini-pill">512 B</div>
+              </div>
+            </div>
+
+            <div class="response-tabs">
+              <div class="response-tab active">Pretty</div>
+              <div class="response-tab">Raw</div>
+              <div class="response-tab">Preview</div>
+              <div class="response-tab">Visualize</div>
+            </div>
+
+            <div class="code-wrap">
+              <pre>[
+  {
+    <span class="json-key">"_id"</span>: <span class="json-string">"1"</span>,
+    <span class="json-key">"name"</span>: <span class="json-string">"Paris"</span>,
+    <span class="json-key">"country"</span>: <span class="json-string">"France"</span>
+  },
+  {
+    <span class="json-key">"_id"</span>: <span class="json-string">"2"</span>,
+    <span class="json-key">"name"</span>: <span class="json-string">"London"</span>,
+    <span class="json-key">"country"</span>: <span class="json-string">"UK"</span>
+  }
+]</pre>
+            </div>
+
+            <div class="footer">
+              <span>JSON · application/json</span>
+              <span>API Test Run: CityExplorer /cities</span>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

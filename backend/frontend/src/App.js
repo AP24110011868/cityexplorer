@@ -1,422 +1,315 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import "./App.css";
 
-const API_BASE_URL = "http://127.0.0.1:8000";
+const API_BASE_URL = "http://127.0.0.1:8000/api";
 
-const EMPTY_CITY_FORM = {
+const EMPTY_AUTH = {
   name: "",
-  country: "",
-  description: "",
-  bestTimeToVisit: "",
-  latitude: "",
-  longitude: ""
+  email: "",
+  password: "",
+  loginRole: "user"
 };
 
-const EMPTY_ATTRACTION_FORM = {
+const EMPTY_CITY = {
   name: "",
+  description: "",
+  bestTimeToVisit: "",
+  travelTips: "",
+  latitude: "",
+  longitude: "",
+  imageUrl: ""
+};
+
+const EMPTY_ATTRACTION = {
+  cityId: "",
+  name: "",
+  description: "",
   category: "",
   location: "",
-  description: "",
   timings: "",
   ticketPrice: "",
   mapUrl: ""
 };
 
-const EMPTY_REVIEW_FORM = {
+const EMPTY_REVIEW = {
   rating: "5",
   comment: ""
 };
 
-const EMPTY_PHOTO_FORM = {
-  imageUrl: "",
-  caption: ""
-};
-
-const EMPTY_BOOKING_FORM = {
+const EMPTY_BOOKING = {
   attractionId: "",
   visitDate: "",
-  travelers: 1,
+  tickets: "1",
   notes: "",
   status: "Planned"
 };
 
-const formatVisitDate = (value) => {
-  if (!value) {
-    return "Date TBD";
+const getIdValue = (value) => (typeof value === "object" ? value?._id || "" : value || "");
+
+const normalizeNumber = (value) => {
+  if (value === "" || value === null || value === undefined) {
+    return null;
   }
 
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
-
-  return new Intl.DateTimeFormat("en", {
-    month: "short",
-    day: "numeric",
-    year: "numeric"
-  }).format(date);
+  const parsed = Number(String(value).trim());
+  return Number.isNaN(parsed) ? null : parsed;
 };
 
-const getCityInitials = (value = "") =>
-  value
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((word) => word[0]?.toUpperCase())
-    .join("") || "CE";
+const parseTicketPrice = (ticketPrice) => {
+  if (!ticketPrice) {
+    return null;
+  }
+
+  const normalized = String(ticketPrice).replace(/[^0-9.]/g, "");
+  const parsed = Number(normalized);
+  return Number.isNaN(parsed) ? null : parsed;
+};
 
 function App() {
   const [mode, setMode] = useState("login");
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [authForm, setAuthForm] = useState(EMPTY_AUTH);
   const [token, setToken] = useState(localStorage.getItem("token") || "");
-  const [profile, setProfile] = useState(null);
-  const [stats, setStats] = useState(null);
+  const [user, setUser] = useState(() => {
+    const raw = localStorage.getItem("user");
+    return raw ? JSON.parse(raw) : null;
+  });
+  const [cities, setCities] = useState([]);
+  const [attractions, setAttractions] = useState([]);
+  const [reviews, setReviews] = useState([]);
+  const [favorites, setFavorites] = useState([]);
+  const [bookings, setBookings] = useState([]);
+  const [selectedCityId, setSelectedCityId] = useState("");
+  const [selectedAttractionId, setSelectedAttractionId] = useState("");
+  const [cityForm, setCityForm] = useState(EMPTY_CITY);
+  const [attractionForm, setAttractionForm] = useState(EMPTY_ATTRACTION);
+  const [reviewForm, setReviewForm] = useState(EMPTY_REVIEW);
+  const [bookingForm, setBookingForm] = useState(EMPTY_BOOKING);
+  const [editingCityId, setEditingCityId] = useState("");
+  const [editingAttractionId, setEditingAttractionId] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("All");
+  const [weather, setWeather] = useState(null);
+  const [weatherStatus, setWeatherStatus] = useState("Select a city with coordinates to view weather.");
   const [statusMessage, setStatusMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const [cities, setCities] = useState([]);
-  const [selectedCityId, setSelectedCityId] = useState("");
-  const [cityForm, setCityForm] = useState(EMPTY_CITY_FORM);
-  const [editingCityId, setEditingCityId] = useState("");
-  const [isLoadingCities, setIsLoadingCities] = useState(false);
-
-  const [attractions, setAttractions] = useState([]);
-  const [selectedAttractionId, setSelectedAttractionId] = useState("");
-  const [attractionForm, setAttractionForm] = useState(EMPTY_ATTRACTION_FORM);
-  const [editingAttractionId, setEditingAttractionId] = useState("");
-  const [isLoadingAttractions, setIsLoadingAttractions] = useState(false);
-  const [attractionSearch, setAttractionSearch] = useState("");
-  const [categoryFilter, setCategoryFilter] = useState("All");
-
-  const [reviews, setReviews] = useState([]);
-  const [reviewForm, setReviewForm] = useState(EMPTY_REVIEW_FORM);
-  const [editingReviewId, setEditingReviewId] = useState("");
-  const [isLoadingReviews, setIsLoadingReviews] = useState(false);
-
-  const [photos, setPhotos] = useState([]);
-  const [photoForm, setPhotoForm] = useState(EMPTY_PHOTO_FORM);
-  const [editingPhotoId, setEditingPhotoId] = useState("");
-  const [isLoadingPhotos, setIsLoadingPhotos] = useState(false);
-
-  const [favorites, setFavorites] = useState([]);
-  const [isLoadingFavorites, setIsLoadingFavorites] = useState(false);
-
-  const [bookings, setBookings] = useState([]);
-  const [bookingForm, setBookingForm] = useState(EMPTY_BOOKING_FORM);
-  const [editingBookingId, setEditingBookingId] = useState("");
-  const [isLoadingBookings, setIsLoadingBookings] = useState(false);
-
-  const [weather, setWeather] = useState(null);
-  const [isLoadingWeather, setIsLoadingWeather] = useState(false);
-
-  const authHeaders = token ? { Authorization: token } : {};
-
-  const selectedCity = cities.find((city) => city._id === selectedCityId);
-  const selectedAttraction = attractions.find(
-    (attraction) => attraction._id === selectedAttractionId
+  const authHeaders = useMemo(
+    () =>
+      token
+        ? {
+            Authorization: `Bearer ${token}`
+          }
+        : {},
+    [token]
   );
-  const favoriteIds = new Set(
-    favorites.map((item) => item.attractionId?._id || item.attractionId)
+
+  const isAdmin = user?.role === "admin";
+  const selectedCity = cities.find((city) => city._id === selectedCityId) || null;
+  const selectedAttraction =
+    attractions.find((attraction) => attraction._id === selectedAttractionId) || null;
+
+  const attractionCategories = useMemo(() => {
+    const categories = attractions
+      .map((attraction) => attraction.category?.trim())
+      .filter(Boolean);
+
+    return ["All", ...new Set(categories)];
+  }, [attractions]);
+
+  const filteredAttractions = useMemo(() => {
+    return attractions.filter((attraction) => {
+      const attractionCityId = getIdValue(attraction.cityId);
+      const matchesCity = !selectedCityId || attractionCityId === selectedCityId;
+      const matchesSearch =
+        !searchQuery ||
+        `${attraction.name} ${attraction.description} ${attraction.location}`
+          .toLowerCase()
+          .includes(searchQuery.toLowerCase());
+      const matchesCategory =
+        categoryFilter === "All" || attraction.category === categoryFilter;
+
+      return matchesCity && matchesSearch && matchesCategory;
+    });
+  }, [attractions, categoryFilter, searchQuery, selectedCityId]);
+
+  const filteredReviews = useMemo(() => {
+    return reviews.filter(
+      (review) => getIdValue(review.attractionId) === selectedAttractionId
+    );
+  }, [reviews, selectedAttractionId]);
+
+  const favoriteAttractionIds = useMemo(
+    () => new Set(favorites.map((favorite) => getIdValue(favorite.attractionId))),
+    [favorites]
   );
-  const categoryOptions = [
-    "All",
-    ...new Set(attractions.map((item) => item.category).filter(Boolean))
-  ];
-  const filteredAttractions = attractions.filter((attraction) => {
-    const matchesSearch =
-      attraction.name.toLowerCase().includes(attractionSearch.toLowerCase()) ||
-      attraction.location.toLowerCase().includes(attractionSearch.toLowerCase()) ||
-      attraction.description.toLowerCase().includes(attractionSearch.toLowerCase());
 
-    const matchesCategory =
-      categoryFilter === "All" || attraction.category === categoryFilter;
+  const selectedAttractionReviewsCount = filteredReviews.length;
+  const selectedAttractionAverageRating = selectedAttractionReviewsCount
+    ? (
+        filteredReviews.reduce((sum, review) => sum + Number(review.rating || 0), 0) /
+        selectedAttractionReviewsCount
+      ).toFixed(1)
+    : "N/A";
 
-    return matchesSearch && matchesCategory;
-  });
-  const averageRating = reviews.length
-    ? (reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length).toFixed(1)
-    : null;
-  const featuredCity = selectedCity || cities[0] || null;
-  const featuredAttraction = selectedAttraction || filteredAttractions[0] || attractions[0] || null;
-  const latestReview = reviews[0] || null;
-  const upcomingBooking =
-    bookings
-      .filter((booking) => booking.visitDate)
-      .slice()
-      .sort((first, second) => new Date(first.visitDate) - new Date(second.visitDate))[0] ||
-    null;
-  const visitedCount = bookings.filter((booking) => booking.status === "Visited").length;
-  const bookingProgress = bookings.length
-    ? Math.round((visitedCount / bookings.length) * 100)
-    : 0;
-  const topCategories = [...new Set(attractions.map((item) => item.category).filter(Boolean))]
-    .slice(0, 3);
-  const dashboardPulse = [
-    featuredCity?.country || "Curated routes",
-    featuredAttraction?.category || "Signature landmarks",
-    averageRating ? `${averageRating}/5 community score` : "Fresh traveler notes"
-  ];
+  const estimatedTicketTotal = useMemo(() => {
+    const price = parseTicketPrice(selectedAttraction?.ticketPrice);
+    const tickets = Number(bookingForm.tickets || 0);
 
-  const resetAuthForm = () => {
-    setName("");
-    setEmail("");
-    setPassword("");
-  };
+    if (!price || !tickets) {
+      return null;
+    }
 
+    return price * tickets;
+  }, [bookingForm.tickets, selectedAttraction?.ticketPrice]);
+
+  const resetAuthForm = () => setAuthForm(EMPTY_AUTH);
   const resetCityForm = () => {
-    setCityForm(EMPTY_CITY_FORM);
+    setCityForm(EMPTY_CITY);
     setEditingCityId("");
   };
-
   const resetAttractionForm = () => {
-    setAttractionForm(EMPTY_ATTRACTION_FORM);
+    setAttractionForm((current) => ({
+      ...EMPTY_ATTRACTION,
+      cityId: current.cityId || selectedCityId || ""
+    }));
     setEditingAttractionId("");
   };
-
-  const resetReviewForm = () => {
-    setReviewForm(EMPTY_REVIEW_FORM);
-    setEditingReviewId("");
-  };
-
-  const resetPhotoForm = () => {
-    setPhotoForm(EMPTY_PHOTO_FORM);
-    setEditingPhotoId("");
-  };
-
-  const resetBookingForm = () => {
+  const resetReviewForm = () => setReviewForm(EMPTY_REVIEW);
+  const resetBookingForm = () =>
     setBookingForm((current) => ({
-      ...EMPTY_BOOKING_FORM,
-      attractionId: selectedAttractionId || current.attractionId || ""
+      ...EMPTY_BOOKING,
+      attractionId: current.attractionId || selectedAttractionId || ""
     }));
-    setEditingBookingId("");
-  };
-
-  const loadDashboard = async () => {
-    const [profileRes, dashboardRes] = await Promise.all([
-      axios.get(`${API_BASE_URL}/profile`, { headers: authHeaders }),
-      axios.get(`${API_BASE_URL}/dashboard`, { headers: authHeaders })
-    ]);
-
-    setProfile(profileRes.data);
-    setStats(dashboardRes.data);
-  };
 
   const loadCities = async () => {
-    setIsLoadingCities(true);
+    const response = await axios.get(`${API_BASE_URL}/cities`);
+    setCities(response.data);
+    setSelectedCityId((current) => {
+      if (!response.data.length) {
+        return "";
+      }
 
-    try {
-      const res = await axios.get(`${API_BASE_URL}/my-cities`, {
-        headers: authHeaders
-      });
+      return response.data.some((city) => city._id === current)
+        ? current
+        : response.data[0]._id;
+    });
+  };
 
-      setCities(res.data);
-      setSelectedCityId((current) => {
-        if (res.data.length === 0) {
-          return "";
-        }
+  const loadAttractions = async (cityId = "") => {
+    const query = cityId ? `?cityId=${cityId}` : "";
+    const response = await axios.get(`${API_BASE_URL}/attractions${query}`);
+    setAttractions(response.data);
+    setSelectedAttractionId((current) => {
+      if (!response.data.length) {
+        return "";
+      }
 
-        const currentExists = res.data.some((city) => city._id === current);
-        return currentExists ? current : res.data[0]._id;
-      });
-    } catch (err) {
-      console.log("ERROR:", err.response?.data);
-      setStatusMessage(err.response?.data || err.message);
-    } finally {
-      setIsLoadingCities(false);
-    }
+      return response.data.some((attraction) => attraction._id === current)
+        ? current
+        : response.data[0]._id;
+    });
+  };
+
+  const loadReviews = async (attractionId = "") => {
+    const query = attractionId ? `?attractionId=${attractionId}` : "";
+    const response = await axios.get(`${API_BASE_URL}/reviews${query}`);
+    setReviews(response.data);
   };
 
   const loadFavorites = async () => {
-    setIsLoadingFavorites(true);
-
-    try {
-      const res = await axios.get(`${API_BASE_URL}/favorites`, {
-        headers: authHeaders
-      });
-      setFavorites(res.data);
-    } catch (err) {
-      console.log("ERROR:", err.response?.data);
-      setStatusMessage(err.response?.data || err.message);
-    } finally {
-      setIsLoadingFavorites(false);
+    if (!token) {
+      setFavorites([]);
+      return;
     }
+
+    const response = await axios.get(`${API_BASE_URL}/favorites`, {
+      headers: authHeaders
+    });
+    setFavorites(response.data);
   };
 
   const loadBookings = async () => {
-    setIsLoadingBookings(true);
-
-    try {
-      const res = await axios.get(`${API_BASE_URL}/bookings`, {
-        headers: authHeaders
-      });
-      setBookings(res.data);
-    } catch (err) {
-      console.log("ERROR:", err.response?.data);
-      setStatusMessage(err.response?.data || err.message);
-    } finally {
-      setIsLoadingBookings(false);
-    }
-  };
-
-  useEffect(() => {
     if (!token) {
-      setProfile(null);
-      setStats(null);
-      setCities([]);
-      setFavorites([]);
       setBookings([]);
       return;
     }
 
+    const response = await axios.get(`${API_BASE_URL}/bookings`, {
+      headers: authHeaders
+    });
+    setBookings(response.data);
+  };
+
+  useEffect(() => {
     const bootstrap = async () => {
       try {
-        setIsLoadingCities(true);
-        setIsLoadingFavorites(true);
-        setIsLoadingBookings(true);
-
-        const [profileRes, dashboardRes, citiesRes, favoritesRes, bookingsRes] =
-          await Promise.all([
-            axios.get(`${API_BASE_URL}/profile`, {
-              headers: { Authorization: token }
-            }),
-            axios.get(`${API_BASE_URL}/dashboard`, {
-              headers: { Authorization: token }
-            }),
-            axios.get(`${API_BASE_URL}/my-cities`, {
-              headers: { Authorization: token }
-            }),
-            axios.get(`${API_BASE_URL}/favorites`, {
-              headers: { Authorization: token }
-            }),
-            axios.get(`${API_BASE_URL}/bookings`, {
-              headers: { Authorization: token }
-            })
-          ]);
-
-        setProfile(profileRes.data);
-        setStats(dashboardRes.data);
-        setCities(citiesRes.data);
-        setFavorites(favoritesRes.data);
-        setBookings(bookingsRes.data);
-        setSelectedCityId((current) => {
-          if (citiesRes.data.length === 0) {
-            return "";
-          }
-
-          const currentExists = citiesRes.data.some((city) => city._id === current);
-          return currentExists ? current : citiesRes.data[0]._id;
-        });
-      } catch (err) {
-        console.log("ERROR:", err.response?.data);
-        setStatusMessage(err.response?.data || err.message);
-      } finally {
-        setIsLoadingCities(false);
-        setIsLoadingFavorites(false);
-        setIsLoadingBookings(false);
+        await loadCities();
+      } catch (error) {
+        setStatusMessage(error.response?.data?.message || error.message);
       }
     };
 
     bootstrap();
-  }, [token]);
+  }, []);
 
   useEffect(() => {
-    if (!selectedCityId || !token) {
-      setAttractions([]);
-      setSelectedAttractionId("");
-      return;
-    }
-
-    const loadAttractions = async () => {
-      setIsLoadingAttractions(true);
-
+    const syncAttractions = async () => {
       try {
-        const res = await axios.get(`${API_BASE_URL}/cities/${selectedCityId}/attractions`, {
-          headers: { Authorization: token }
-        });
-
-        setAttractions(res.data);
-        setSelectedAttractionId((current) => {
-          if (res.data.length === 0) {
-            return "";
-          }
-
-          const currentExists = res.data.some((item) => item._id === current);
-          return currentExists ? current : res.data[0]._id;
-        });
-      } catch (err) {
-        console.log("ERROR:", err.response?.data);
-        setStatusMessage(err.response?.data || err.message);
-      } finally {
-        setIsLoadingAttractions(false);
+        await loadAttractions(selectedCityId);
+      } catch (error) {
+        setStatusMessage(error.response?.data?.message || error.message);
       }
     };
 
-    loadAttractions();
-  }, [selectedCityId, token]);
+    syncAttractions();
+  }, [selectedCityId]);
 
   useEffect(() => {
-    if (!selectedAttractionId || !token) {
-      setReviews([]);
-      setPhotos([]);
-      return;
-    }
+    const syncReviews = async () => {
+      try {
+        await loadReviews(selectedAttractionId);
+      } catch (error) {
+        setStatusMessage(error.response?.data?.message || error.message);
+      }
+    };
 
-    const loadCommunity = async () => {
-      setIsLoadingReviews(true);
-      setIsLoadingPhotos(true);
+    syncReviews();
+  }, [selectedAttractionId]);
+
+  useEffect(() => {
+    const syncPrivateCollections = async () => {
+      if (!token) {
+        setFavorites([]);
+        setBookings([]);
+        return;
+      }
 
       try {
-        const [reviewsRes, photosRes] = await Promise.all([
-          axios.get(`${API_BASE_URL}/attractions/${selectedAttractionId}/reviews`, {
-            headers: { Authorization: token }
+        const [favoriteResponse, bookingResponse] = await Promise.all([
+          axios.get(`${API_BASE_URL}/favorites`, {
+            headers: authHeaders
           }),
-          axios.get(`${API_BASE_URL}/attractions/${selectedAttractionId}/photos`, {
-            headers: { Authorization: token }
+          axios.get(`${API_BASE_URL}/bookings`, {
+            headers: authHeaders
           })
         ]);
-
-        setReviews(reviewsRes.data);
-        setPhotos(photosRes.data);
-      } catch (err) {
-        console.log("ERROR:", err.response?.data);
-        setStatusMessage(err.response?.data || err.message);
-      } finally {
-        setIsLoadingReviews(false);
-        setIsLoadingPhotos(false);
+        setFavorites(favoriteResponse.data);
+        setBookings(bookingResponse.data);
+      } catch (error) {
+        setStatusMessage(error.response?.data?.message || error.message);
       }
     };
 
-    loadCommunity();
-  }, [selectedAttractionId, token]);
+    syncPrivateCollections();
+  }, [token, authHeaders]);
 
   useEffect(() => {
-    if (!selectedCity?.latitude || !selectedCity?.longitude) {
-      setWeather(null);
-      return;
-    }
-
-    const loadWeather = async () => {
-      setIsLoadingWeather(true);
-
-      try {
-        const res = await fetch(
-          `https://api.open-meteo.com/v1/forecast?latitude=${selectedCity.latitude}&longitude=${selectedCity.longitude}&current=temperature_2m,wind_speed_10m`
-        );
-        const data = await res.json();
-        setWeather(data.current || null);
-      } catch (err) {
-        setWeather(null);
-      } finally {
-        setIsLoadingWeather(false);
-      }
-    };
-
-    loadWeather();
-  }, [selectedCity]);
+    setAttractionForm((current) => ({
+      ...current,
+      cityId: current.cityId || selectedCityId || ""
+    }));
+  }, [selectedCityId]);
 
   useEffect(() => {
     setBookingForm((current) => ({
@@ -425,28 +318,55 @@ function App() {
     }));
   }, [selectedAttractionId]);
 
-  const refreshSummaryData = async () => {
-    await Promise.all([loadDashboard(), loadFavorites(), loadBookings()]);
-  };
+  useEffect(() => {
+    const loadWeather = async () => {
+      if (
+        selectedCity?.latitude === null ||
+        selectedCity?.latitude === undefined ||
+        selectedCity?.longitude === null ||
+        selectedCity?.longitude === undefined
+      ) {
+        setWeather(null);
+        setWeatherStatus("Add latitude and longitude to this city to show live weather.");
+        return;
+      }
+
+      try {
+        setWeatherStatus("Loading live weather...");
+        const response = await axios.get("https://api.open-meteo.com/v1/forecast", {
+          params: {
+            latitude: selectedCity.latitude,
+            longitude: selectedCity.longitude,
+            current: "temperature_2m,weather_code,wind_speed_10m",
+            timezone: "auto"
+          }
+        });
+
+        setWeather(response.data.current || null);
+        setWeatherStatus("Live weather loaded");
+      } catch (error) {
+        setWeather(null);
+        setWeatherStatus("Weather service is unavailable right now.");
+      }
+    };
+
+    loadWeather();
+  }, [selectedCity]);
 
   const register = async () => {
     setIsSubmitting(true);
     setStatusMessage("");
 
     try {
-      const res = await axios.post(`${API_BASE_URL}/register`, {
-        name,
-        email,
-        password
-      });
-
+      const response = await axios.post(`${API_BASE_URL}/auth/register`, authForm);
+      setStatusMessage(response.data.message);
       setMode("login");
-      setPassword("");
-      setStatusMessage(res.data);
-    } catch (err) {
-      console.log("ERROR:", err.response?.data);
-      alert(err.response?.data || `${err.message}${err.code ? ` (${err.code})` : ""}`);
-      setStatusMessage(err.response?.data || err.message);
+      setAuthForm((current) => ({
+        ...EMPTY_AUTH,
+        email: current.email
+      }));
+    } catch (error) {
+      setStatusMessage(error.response?.data?.message || error.message);
     } finally {
       setIsSubmitting(false);
     }
@@ -457,101 +377,181 @@ function App() {
     setStatusMessage("");
 
     try {
-      const res = await axios.post(`${API_BASE_URL}/login`, { email, password });
-      localStorage.setItem("token", res.data.token);
-      setToken(res.data.token);
-      setStatusMessage(res.data.message);
-    } catch (err) {
-      console.log("ERROR:", err.response?.data);
-      alert(err.response?.data || `${err.message}${err.code ? ` (${err.code})` : ""}`);
-      setStatusMessage(err.response?.data || err.message);
+      const response = await axios.post(`${API_BASE_URL}/auth/login`, {
+        email: authForm.email,
+        password: authForm.password
+      });
+
+      if (response.data.user.role !== authForm.loginRole) {
+        setStatusMessage(
+          authForm.loginRole === "admin"
+            ? "This account is not an admin account"
+            : "Please use the correct login type"
+        );
+        return;
+      }
+
+      setToken(response.data.token);
+      setUser(response.data.user);
+      localStorage.setItem("token", response.data.token);
+      localStorage.setItem("user", JSON.stringify(response.data.user));
+      setStatusMessage(response.data.message);
+      setAuthForm(EMPTY_AUTH);
+    } catch (error) {
+      setStatusMessage(error.response?.data?.message || error.message);
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const logout = () => {
-    localStorage.removeItem("token");
     setToken("");
-    setSelectedCityId("");
-    setSelectedAttractionId("");
+    setUser(null);
+    setFavorites([]);
+    setBookings([]);
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
     resetAuthForm();
-    resetCityForm();
-    resetAttractionForm();
-    resetReviewForm();
-    resetPhotoForm();
-    resetBookingForm();
-    setStatusMessage("Logged out successfully ✅");
+    setStatusMessage("Logged out successfully");
   };
 
   const saveCity = async () => {
     setIsSubmitting(true);
     setStatusMessage("");
 
+    const normalizedLatitude = normalizeNumber(cityForm.latitude);
+    const normalizedLongitude = normalizeNumber(cityForm.longitude);
+
+    if (cityForm.latitude !== "" && normalizedLatitude === null) {
+      setStatusMessage("Enter latitude as a valid number, for example 12.9716");
+      setIsSubmitting(false);
+      return;
+    }
+
+    if (cityForm.longitude !== "" && normalizedLongitude === null) {
+      setStatusMessage("Enter longitude as a valid number, for example 77.5946");
+      setIsSubmitting(false);
+      return;
+    }
+
     const payload = {
       ...cityForm,
-      latitude: cityForm.latitude === "" ? "" : Number(cityForm.latitude),
-      longitude: cityForm.longitude === "" ? "" : Number(cityForm.longitude)
+      latitude: normalizedLatitude,
+      longitude: normalizedLongitude
     };
 
     try {
       if (editingCityId) {
-        await axios.put(`${API_BASE_URL}/update-city/${editingCityId}`, payload, {
+        await axios.put(`${API_BASE_URL}/cities/${editingCityId}`, payload, {
           headers: authHeaders
         });
-        setStatusMessage("City Updated Successfully ✅");
+        setStatusMessage("City updated successfully");
       } else {
-        await axios.post(`${API_BASE_URL}/add-city`, payload, {
+        await axios.post(`${API_BASE_URL}/cities`, payload, {
           headers: authHeaders
         });
-        setStatusMessage("City Added Successfully ✅");
+        setStatusMessage("City added successfully");
       }
 
       resetCityForm();
-      await Promise.all([loadCities(), loadDashboard()]);
-    } catch (err) {
-      console.log("ERROR:", err.response?.data);
-      alert(err.response?.data || `${err.message}${err.code ? ` (${err.code})` : ""}`);
-      setStatusMessage(err.response?.data || err.message);
+      await loadCities();
+    } catch (error) {
+      setStatusMessage(error.response?.data?.message || error.message);
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const startEditingCity = (city) => {
+  const editCity = (city) => {
     setEditingCityId(city._id);
     setCityForm({
       name: city.name || "",
-      country: city.country || "",
       description: city.description || "",
       bestTimeToVisit: city.bestTimeToVisit || "",
+      travelTips: city.travelTips || "",
       latitude: city.latitude ?? "",
-      longitude: city.longitude ?? ""
+      longitude: city.longitude ?? "",
+      imageUrl: city.imageUrl || ""
     });
   };
 
-  const deleteCity = async (id) => {
+  const deleteCity = async (cityId) => {
     try {
-      await axios.delete(`${API_BASE_URL}/delete-city/${id}`, {
+      await axios.delete(`${API_BASE_URL}/cities/${cityId}`, {
         headers: authHeaders
       });
-
-      if (editingCityId === id) {
+      setStatusMessage("City deleted successfully");
+      if (editingCityId === cityId) {
         resetCityForm();
       }
-
-      setStatusMessage("City Deleted Successfully ✅");
-      await Promise.all([loadCities(), refreshSummaryData()]);
-    } catch (err) {
-      console.log("ERROR:", err.response?.data);
-      alert(err.response?.data || `${err.message}${err.code ? ` (${err.code})` : ""}`);
-      setStatusMessage(err.response?.data || err.message);
+      await loadCities();
+    } catch (error) {
+      setStatusMessage(error.response?.data?.message || error.message);
     }
   };
 
   const saveAttraction = async () => {
-    if (!selectedCityId) {
-      setStatusMessage("Select a City before adding attractions ❌");
+    setIsSubmitting(true);
+    setStatusMessage("");
+
+    const payload = {
+      ...attractionForm
+    };
+
+    try {
+      if (editingAttractionId) {
+        await axios.put(`${API_BASE_URL}/attractions/${editingAttractionId}`, payload, {
+          headers: authHeaders
+        });
+        setStatusMessage("Attraction updated successfully");
+      } else {
+        await axios.post(`${API_BASE_URL}/attractions`, payload, {
+          headers: authHeaders
+        });
+        setStatusMessage("Attraction added successfully");
+      }
+
+      resetAttractionForm();
+      await loadAttractions(selectedCityId);
+    } catch (error) {
+      setStatusMessage(error.response?.data?.message || error.message);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const editAttraction = (attraction) => {
+    setEditingAttractionId(attraction._id);
+    setAttractionForm({
+      cityId: getIdValue(attraction.cityId),
+      name: attraction.name || "",
+      description: attraction.description || "",
+      category: attraction.category || "",
+      location: attraction.location || "",
+      timings: attraction.timings || "",
+      ticketPrice: attraction.ticketPrice || "",
+      mapUrl: attraction.mapUrl || ""
+    });
+  };
+
+  const deleteAttraction = async (attractionId) => {
+    try {
+      await axios.delete(`${API_BASE_URL}/attractions/${attractionId}`, {
+        headers: authHeaders
+      });
+      setStatusMessage("Attraction deleted successfully");
+      if (editingAttractionId === attractionId) {
+        resetAttractionForm();
+      }
+      await loadAttractions(selectedCityId);
+    } catch (error) {
+      setStatusMessage(error.response?.data?.message || error.message);
+    }
+  };
+
+  const addReview = async () => {
+    if (!selectedAttractionId) {
+      setStatusMessage("Select an attraction first");
       return;
     }
 
@@ -559,296 +559,115 @@ function App() {
     setStatusMessage("");
 
     try {
-      if (editingAttractionId) {
-        await axios.put(`${API_BASE_URL}/attractions/${editingAttractionId}`, attractionForm, {
+      await axios.post(
+        `${API_BASE_URL}/reviews`,
+        {
+          attractionId: selectedAttractionId,
+          rating: Number(reviewForm.rating),
+          comment: reviewForm.comment
+        },
+        {
           headers: authHeaders
-        });
-        setStatusMessage("Attraction updated successfully ✅");
-      } else {
-        await axios.post(
-          `${API_BASE_URL}/cities/${selectedCityId}/attractions`,
-          attractionForm,
-          { headers: authHeaders }
-        );
-        setStatusMessage("Attraction added successfully ✅");
-      }
-
-      resetAttractionForm();
-      await Promise.all([
-        axios.get(`${API_BASE_URL}/cities/${selectedCityId}/attractions`, {
-          headers: authHeaders
-        }).then((res) => setAttractions(res.data)),
-        loadDashboard()
-      ]);
-    } catch (err) {
-      console.log("ERROR:", err.response?.data);
-      alert(err.response?.data || `${err.message}${err.code ? ` (${err.code})` : ""}`);
-      setStatusMessage(err.response?.data || err.message);
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const startEditingAttraction = (attraction) => {
-    setEditingAttractionId(attraction._id);
-    setAttractionForm({
-      name: attraction.name || "",
-      category: attraction.category || "",
-      location: attraction.location || "",
-      description: attraction.description || "",
-      timings: attraction.timings || "",
-      ticketPrice: attraction.ticketPrice || "",
-      mapUrl: attraction.mapUrl || ""
-    });
-  };
-
-  const deleteAttraction = async (id) => {
-    try {
-      await axios.delete(`${API_BASE_URL}/attractions/${id}`, {
-        headers: authHeaders
-      });
-
-      if (editingAttractionId === id) {
-        resetAttractionForm();
-      }
-
-      setStatusMessage("Attraction deleted successfully ✅");
-      await Promise.all([
-        loadFavorites(),
-        loadBookings(),
-        loadDashboard(),
-        axios.get(`${API_BASE_URL}/cities/${selectedCityId}/attractions`, {
-          headers: authHeaders
-        }).then((res) => setAttractions(res.data))
-      ]);
-    } catch (err) {
-      console.log("ERROR:", err.response?.data);
-      alert(err.response?.data || `${err.message}${err.code ? ` (${err.code})` : ""}`);
-      setStatusMessage(err.response?.data || err.message);
-    }
-  };
-
-  const saveReview = async () => {
-    if (!selectedAttractionId) {
-      setStatusMessage("Select an attraction before adding reviews ❌");
-      return;
-    }
-
-    setIsSubmitting(true);
-
-    try {
-      const payload = {
-        rating: Number(reviewForm.rating),
-        comment: reviewForm.comment
-      };
-
-      if (editingReviewId) {
-        await axios.put(`${API_BASE_URL}/reviews/${editingReviewId}`, payload, {
-          headers: authHeaders
-        });
-      } else {
-        await axios.post(`${API_BASE_URL}/attractions/${selectedAttractionId}/reviews`, payload, {
-          headers: authHeaders
-        });
-      }
+        }
+      );
 
       resetReviewForm();
-      setStatusMessage("Review saved successfully ✅");
-      await Promise.all([
-        axios.get(`${API_BASE_URL}/attractions/${selectedAttractionId}/reviews`, {
-          headers: authHeaders
-        }).then((res) => setReviews(res.data)),
-        loadDashboard()
-      ]);
-    } catch (err) {
-      console.log("ERROR:", err.response?.data);
-      alert(err.response?.data || `${err.message}${err.code ? ` (${err.code})` : ""}`);
-      setStatusMessage(err.response?.data || err.message);
+      setStatusMessage("Review added successfully");
+      await loadReviews(selectedAttractionId);
+    } catch (error) {
+      setStatusMessage(error.response?.data?.message || error.message);
     } finally {
       setIsSubmitting(false);
-    }
-  };
-
-  const startEditingReview = (review) => {
-    setEditingReviewId(review._id);
-    setReviewForm({
-      rating: String(review.rating),
-      comment: review.comment || ""
-    });
-  };
-
-  const deleteReview = async (id) => {
-    try {
-      await axios.delete(`${API_BASE_URL}/reviews/${id}`, {
-        headers: authHeaders
-      });
-      setStatusMessage("Review deleted successfully ✅");
-
-      if (editingReviewId === id) {
-        resetReviewForm();
-      }
-
-      await Promise.all([
-        axios.get(`${API_BASE_URL}/attractions/${selectedAttractionId}/reviews`, {
-          headers: authHeaders
-        }).then((res) => setReviews(res.data)),
-        loadDashboard()
-      ]);
-    } catch (err) {
-      console.log("ERROR:", err.response?.data);
-      alert(err.response?.data || `${err.message}${err.code ? ` (${err.code})` : ""}`);
-      setStatusMessage(err.response?.data || err.message);
-    }
-  };
-
-  const savePhoto = async () => {
-    if (!selectedAttractionId) {
-      setStatusMessage("Select an attraction before adding photos ❌");
-      return;
-    }
-
-    setIsSubmitting(true);
-
-    try {
-      if (editingPhotoId) {
-        await axios.put(`${API_BASE_URL}/photos/${editingPhotoId}`, photoForm, {
-          headers: authHeaders
-        });
-      } else {
-        await axios.post(`${API_BASE_URL}/attractions/${selectedAttractionId}/photos`, photoForm, {
-          headers: authHeaders
-        });
-      }
-
-      resetPhotoForm();
-      setStatusMessage("Photo saved successfully ✅");
-      await axios.get(`${API_BASE_URL}/attractions/${selectedAttractionId}/photos`, {
-        headers: authHeaders
-      }).then((res) => setPhotos(res.data));
-    } catch (err) {
-      console.log("ERROR:", err.response?.data);
-      alert(err.response?.data || `${err.message}${err.code ? ` (${err.code})` : ""}`);
-      setStatusMessage(err.response?.data || err.message);
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const startEditingPhoto = (photo) => {
-    setEditingPhotoId(photo._id);
-    setPhotoForm({
-      imageUrl: photo.imageUrl || "",
-      caption: photo.caption || ""
-    });
-  };
-
-  const deletePhoto = async (id) => {
-    try {
-      await axios.delete(`${API_BASE_URL}/photos/${id}`, {
-        headers: authHeaders
-      });
-      setStatusMessage("Photo deleted successfully ✅");
-
-      if (editingPhotoId === id) {
-        resetPhotoForm();
-      }
-
-      await axios.get(`${API_BASE_URL}/attractions/${selectedAttractionId}/photos`, {
-        headers: authHeaders
-      }).then((res) => setPhotos(res.data));
-    } catch (err) {
-      console.log("ERROR:", err.response?.data);
-      alert(err.response?.data || err.message);
-      setStatusMessage(err.response?.data || err.message);
     }
   };
 
   const toggleFavorite = async (attractionId) => {
+    if (!token) {
+      setStatusMessage("Log in first to save favorites");
+      return;
+    }
+
     try {
-      if (favoriteIds.has(attractionId)) {
+      if (favoriteAttractionIds.has(attractionId)) {
         await axios.delete(`${API_BASE_URL}/favorites/${attractionId}`, {
           headers: authHeaders
         });
-        setStatusMessage("Favorite removed successfully ✅");
+        setStatusMessage("Removed from favorites");
       } else {
-        await axios.post(`${API_BASE_URL}/favorites/${attractionId}`, {}, {
-          headers: authHeaders
-        });
-        setStatusMessage("Place saved to favorites ✅");
+        await axios.post(
+          `${API_BASE_URL}/favorites`,
+          { attractionId },
+          { headers: authHeaders }
+        );
+        setStatusMessage("Saved to favorites");
       }
 
-      await refreshSummaryData();
-    } catch (err) {
-      console.log("ERROR:", err.response?.data);
-      alert(err.response?.data || err.message);
-      setStatusMessage(err.response?.data || err.message);
+      await loadFavorites();
+    } catch (error) {
+      setStatusMessage(error.response?.data?.message || error.message);
     }
   };
 
-  const saveBooking = async () => {
+  const createBooking = async () => {
     if (!bookingForm.attractionId) {
-      setStatusMessage("Select an attraction for the booking ❌");
+      setStatusMessage("Select an attraction to create a booking");
       return;
     }
 
     setIsSubmitting(true);
+    setStatusMessage("");
 
     try {
-      const payload = {
-        ...bookingForm,
-        travelers: Number(bookingForm.travelers)
-      };
-
-      if (editingBookingId) {
-        await axios.put(`${API_BASE_URL}/bookings/${editingBookingId}`, payload, {
+      await axios.post(
+        `${API_BASE_URL}/bookings`,
+        {
+          ...bookingForm,
+          tickets: Number(bookingForm.tickets)
+        },
+        {
           headers: authHeaders
-        });
-        setStatusMessage("Booking updated successfully ✅");
-      } else {
-        await axios.post(`${API_BASE_URL}/bookings`, payload, {
-          headers: authHeaders
-        });
-        setStatusMessage("Booking created successfully ✅");
-      }
-
+        }
+      );
       resetBookingForm();
-      await refreshSummaryData();
-    } catch (err) {
-      console.log("ERROR:", err.response?.data);
-      alert(err.response?.data || err.message);
-      setStatusMessage(err.response?.data || err.message);
+      setStatusMessage("Booking added to itinerary");
+      await loadBookings();
+    } catch (error) {
+      setStatusMessage(error.response?.data?.message || error.message);
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const startEditingBooking = (booking) => {
-    setEditingBookingId(booking._id);
-    setBookingForm({
-      attractionId: booking.attractionId?._id || "",
-      visitDate: booking.visitDate || "",
-      travelers: booking.travelers || 1,
-      notes: booking.notes || "",
-      status: booking.status || "Planned"
-    });
+  const updateBookingStatus = async (booking, status) => {
+    try {
+      await axios.put(
+        `${API_BASE_URL}/bookings/${booking._id}`,
+        {
+          visitDate: booking.visitDate,
+          tickets: booking.tickets,
+          notes: booking.notes,
+          status
+        },
+        {
+          headers: authHeaders
+        }
+      );
+      setStatusMessage(`Booking marked as ${status}`);
+      await loadBookings();
+    } catch (error) {
+      setStatusMessage(error.response?.data?.message || error.message);
+    }
   };
 
-  const deleteBooking = async (id) => {
+  const deleteBooking = async (bookingId) => {
     try {
-      await axios.delete(`${API_BASE_URL}/bookings/${id}`, {
+      await axios.delete(`${API_BASE_URL}/bookings/${bookingId}`, {
         headers: authHeaders
       });
-
-      if (editingBookingId === id) {
-        resetBookingForm();
-      }
-
-      setStatusMessage("Booking deleted successfully ✅");
-      await refreshSummaryData();
-    } catch (err) {
-      console.log("ERROR:", err.response?.data);
-      alert(err.response?.data || err.message);
-      setStatusMessage(err.response?.data || err.message);
+      setStatusMessage("Booking removed from itinerary");
+      await loadBookings();
+    } catch (error) {
+      setStatusMessage(error.response?.data?.message || error.message);
     }
   };
 
@@ -856,54 +675,40 @@ function App() {
     <main className="app-shell">
       <section className="hero-panel">
         <div className="hero-copy-block">
-          <p className="eyebrow">Urban Explorer Application</p>
+          <p className="eyebrow">Luxury City Travel Planner</p>
           <h1>CityExplorer</h1>
           <p className="hero-copy">
-            Keep your cities, places, notes, weather, and bookings together so trip
-            planning feels organized instead of scattered.
+            Discover cities, check live weather, compare nearby attractions, save favorites,
+            and build a full visit itinerary with ticket planning.
           </p>
-
           <div className="hero-points">
-            {dashboardPulse.map((point) => (
-              <span key={point}>{point}</span>
-            ))}
+            <span>Weather insights</span>
+            <span>Favorites</span>
+            <span>Bookings & itinerary</span>
           </div>
         </div>
 
         <aside className="hero-sidecard">
-          <p className="eyebrow">{token ? "Live Planner Snapshot" : "What This App Does"}</p>
-          <h3>
-            {token
-              ? "Your trip command center is ready"
-              : "Plan a trip without jumping between pages"}
-          </h3>
+          <p className="eyebrow">Experience Flow</p>
+          <h3>Plan the trip from city selection to final visit</h3>
           <p>
-            {token
-              ? `Track cities, spot standout places, and turn saved ideas into actual itineraries for ${profile?.name || "your next journey"}.`
-              : "Build your own city guide, collect attraction details, save favorites, and turn ideas into real visit plans."}
+            The app now covers destination discovery, attraction details, travel planning,
+            ticket estimation, and user engagement in one dashboard.
           </p>
-          {token ? (
-            <div className="hero-metrics">
-              <div>
-                <span>Active cities</span>
-                <strong>{stats?.citiesCount ?? cities.length}</strong>
-              </div>
-              <div>
-                <span>Saved places</span>
-                <strong>{stats?.favoritesCount ?? favorites.length}</strong>
-              </div>
-              <div>
-                <span>Trip progress</span>
-                <strong>{bookingProgress}%</strong>
-              </div>
+          <div className="hero-metrics">
+            <div>
+              <span>Cities</span>
+              <strong>{cities.length}</strong>
             </div>
-          ) : (
-            <ul>
-              <li>Organize cities and landmarks in one workspace</li>
-              <li>Store reviews, gallery links, prices, timings, and maps</li>
-              <li>Track favorite places and upcoming bookings</li>
-            </ul>
-          )}
+            <div>
+              <span>Favorites</span>
+              <strong>{favorites.length}</strong>
+            </div>
+            <div>
+              <span>Bookings</span>
+              <strong>{bookings.length}</strong>
+            </div>
+          </div>
         </aside>
       </section>
 
@@ -929,35 +734,66 @@ function App() {
 
             <div className="auth-layout">
               <div className="form-card auth-card">
-                <h2>{mode === "login" ? "Welcome back" : "Create your account"}</h2>
-                <p className="section-copy">
-                  {mode === "login"
-                    ? "Sign in to open your travel planner."
-                    : "Create a traveler profile and start building your city guide."}
-                </p>
+                <div className="section-heading">
+                  <h2>{mode === "login" ? "Welcome back" : "Create an account"}</h2>
+                  <p className="section-copy">
+                    {mode === "login"
+                      ? "Log in to review attractions, save places, and manage your itinerary."
+                      : "Create a traveler account. The admin email will be assigned its admin role during registration."}
+                  </p>
+                </div>
+
+                {mode === "login" && (
+                  <div className="panel-tabs role-tabs">
+                    <button
+                      className={authForm.loginRole === "user" ? "active" : ""}
+                      onClick={() =>
+                        setAuthForm((current) => ({ ...current, loginRole: "user" }))
+                      }
+                      type="button"
+                    >
+                      User
+                    </button>
+                    <button
+                      className={authForm.loginRole === "admin" ? "active" : ""}
+                      onClick={() =>
+                        setAuthForm((current) => ({ ...current, loginRole: "admin" }))
+                      }
+                      type="button"
+                    >
+                      Admin
+                    </button>
+                  </div>
+                )}
 
                 {mode === "register" && (
                   <input
                     className="text-input"
                     placeholder="Full name"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
+                    value={authForm.name}
+                    onChange={(e) =>
+                      setAuthForm((current) => ({ ...current, name: e.target.value }))
+                    }
                   />
                 )}
 
                 <input
                   className="text-input"
                   placeholder="Email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  value={authForm.email}
+                  onChange={(e) =>
+                    setAuthForm((current) => ({ ...current, email: e.target.value }))
+                  }
                 />
 
                 <input
                   className="text-input"
                   placeholder="Password"
                   type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  value={authForm.password}
+                  onChange={(e) =>
+                    setAuthForm((current) => ({ ...current, password: e.target.value }))
+                  }
                 />
 
                 <button
@@ -971,21 +807,29 @@ function App() {
               </div>
 
               <div className="auth-showcase">
-                <article className="showcase-card accent-card">
-                  <p className="eyebrow">One place for planning</p>
-                  <h3>Less tab switching, less forgotten details</h3>
+                <article className="showcase-card">
+                  <p className="showcase-stat">Explore</p>
+                  <h3>Browse cities with travel tips and live weather</h3>
                   <p>
-                    Save places, compare them, and turn them into actual bookings
-                    without bouncing between different tools.
+                    Each city can include description, image, coordinates, best time to visit,
+                    and local travel advice.
                   </p>
                 </article>
                 <article className="showcase-card">
-                  <span className="showcase-stat">Live weather</span>
-                  <p>Check the current conditions once a city has coordinates.</p>
+                  <p className="showcase-stat">Compare</p>
+                  <h3>Filter attractions by search and category</h3>
+                  <p>
+                    Travelers can narrow down monuments, museums, parks, and cultural spots
+                    faster.
+                  </p>
                 </article>
-                <article className="showcase-card">
-                  <span className="showcase-stat">Reviews and photos</span>
-                  <p>Keep notes, ratings, and image links attached to each attraction.</p>
+                <article className="showcase-card accent-card">
+                  <p className="showcase-stat">Plan</p>
+                  <h3>Save favorites and manage a full itinerary</h3>
+                  <p>
+                    Users can bookmark attractions, estimate ticket totals, and track bookings
+                    as planned, booked, or visited.
+                  </p>
                 </article>
               </div>
             </div>
@@ -995,151 +839,107 @@ function App() {
             <div className="dashboard-header">
               <div>
                 <p className="eyebrow">Traveler Dashboard</p>
-                <h2>{profile?.name ? `${profile.name}'s Planner` : "My Planner"}</h2>
+                <h2>{user?.name}</h2>
+                <p className="section-copy">
+                  Signed in as <strong>{user?.role}</strong>
+                </p>
               </div>
-
               <button className="secondary-button" onClick={logout} type="button">
                 Logout
               </button>
             </div>
 
-            {stats && (
-              <div className="stats-grid">
-                <article className="stat-card">
-                  <span>Cities</span>
-                  <strong>{stats.citiesCount}</strong>
-                </article>
-                <article className="stat-card">
-                  <span>Attractions</span>
-                  <strong>{stats.attractionsCount}</strong>
-                </article>
-                <article className="stat-card">
-                  <span>Reviews</span>
-                  <strong>{stats.reviewsCount}</strong>
-                </article>
-                <article className="stat-card">
-                  <span>Favorites</span>
-                  <strong>{stats.favoritesCount}</strong>
-                </article>
-                <article className="stat-card">
-                  <span>Bookings</span>
-                  <strong>{stats.bookingsCount}</strong>
-                </article>
-              </div>
-            )}
+            <div className="stats-grid">
+              <article className="stat-card">
+                <span>Cities</span>
+                <strong>{cities.length}</strong>
+              </article>
+              <article className="stat-card">
+                <span>Attractions</span>
+                <strong>{filteredAttractions.length}</strong>
+              </article>
+              <article className="stat-card">
+                <span>Favorites</span>
+                <strong>{favorites.length}</strong>
+              </article>
+              <article className="stat-card">
+                <span>Bookings</span>
+                <strong>{bookings.length}</strong>
+              </article>
+              <article className="stat-card">
+                <span>Reviews</span>
+                <strong>{filteredReviews.length}</strong>
+              </article>
+            </div>
 
-            <section className="overview-grid">
+            <div className="overview-grid">
               <article className="overview-card spotlight-card">
                 <div className="overview-copy">
-                  <p className="eyebrow">Spotlight City</p>
-                  <h3>{featuredCity?.name || "Start with your first destination"}</h3>
+                  <p className="eyebrow">Selected City</p>
+                  <h3>{selectedCity?.name || "Pick a city to begin"}</h3>
                   <p>
-                    {featuredCity?.description ||
-                      "Add a city to start organizing attractions, notes, and bookings."}
+                    {selectedCity?.description ||
+                      "Browse the available destinations to unlock weather, tips, and attractions."}
                   </p>
                 </div>
                 <div className="overview-badge">
-                  <span>{getCityInitials(featuredCity?.name)}</span>
-                  <small>{featuredCity?.country || "City guide"}</small>
+                  <span>{selectedCity ? "Trip" : "..."}</span>
+                  <small>{selectedCity?.bestTimeToVisit || "Best time not set"}</small>
                 </div>
               </article>
 
               <article className="overview-card digest-card">
-                <p className="eyebrow">Trip Pulse</p>
-                <h3>{upcomingBooking ? formatVisitDate(upcomingBooking.visitDate) : "No visit scheduled"}</h3>
-                <p>
-                  {upcomingBooking
-                    ? `${upcomingBooking.attractionId?.name || "Upcoming stop"} is the next place on your plan.`
-                    : "Create a booking when you are ready to turn saved places into a real plan."}
-                </p>
+                <p className="eyebrow">Weather & Info</p>
+                <h3>Travel insight</h3>
+                <p>{weatherStatus}</p>
                 <div className="digest-row">
-                  <span>Visited</span>
-                  <strong>{visitedCount}</strong>
+                  <span>Temperature</span>
+                  <strong>
+                    {weather?.temperature_2m !== undefined
+                      ? `${weather.temperature_2m}°C`
+                      : "N/A"}
+                  </strong>
                 </div>
                 <div className="digest-row">
-                  <span>Top themes</span>
-                  <strong>{topCategories.length ? topCategories.join(" / ") : "To be discovered"}</strong>
+                  <span>Wind</span>
+                  <strong>
+                    {weather?.wind_speed_10m !== undefined
+                      ? `${weather.wind_speed_10m} km/h`
+                      : "N/A"}
+                  </strong>
+                </div>
+                <div className="digest-row">
+                  <span>Travel tips</span>
+                  <strong>{selectedCity?.travelTips || "Add city travel tips"}</strong>
                 </div>
               </article>
 
               <article className="overview-card quote-card">
-                <p className="eyebrow">Community Voice</p>
-                <h3>{averageRating ? `${averageRating}/5 average rating` : "Start collecting reviews"}</h3>
+                <p className="eyebrow">Trip Snapshot</p>
+                <h3>Selected attraction</h3>
                 <p>
-                  {latestReview?.comment ||
-                    "Reviews make it easier to judge a place before you decide to visit."}
+                  {selectedAttraction?.name
+                    ? `${selectedAttraction.name} is ready for reviews, favorites, and booking planning.`
+                    : "Open an attraction to view details, ticket estimate, and map link."}
                 </p>
+                <div className="digest-row">
+                  <span>Average rating</span>
+                  <strong>{selectedAttractionAverageRating}</strong>
+                </div>
+                <div className="digest-row">
+                  <span>Ticket price</span>
+                  <strong>{selectedAttraction?.ticketPrice || "Not set"}</strong>
+                </div>
               </article>
-            </section>
+            </div>
 
             <div className="dashboard-grid">
-              <div className="form-card">
-                <div className="section-heading">
-                  <p className="eyebrow">Build Your Map</p>
-                  <h3>{editingCityId ? "Edit city" : "Add a city"}</h3>
-                </div>
-                <input
-                  className="text-input"
-                  placeholder="City name"
-                  value={cityForm.name}
-                  onChange={(e) => setCityForm({ ...cityForm, name: e.target.value })}
-                />
-                <input
-                  className="text-input"
-                  placeholder="Country"
-                  value={cityForm.country}
-                  onChange={(e) => setCityForm({ ...cityForm, country: e.target.value })}
-                />
-                <textarea
-                  className="text-input text-area"
-                  placeholder="City description"
-                  value={cityForm.description}
-                  onChange={(e) => setCityForm({ ...cityForm, description: e.target.value })}
-                />
-                <input
-                  className="text-input"
-                  placeholder="Best time to visit"
-                  value={cityForm.bestTimeToVisit}
-                  onChange={(e) => setCityForm({ ...cityForm, bestTimeToVisit: e.target.value })}
-                />
-                <div className="two-column">
-                  <input
-                    className="text-input"
-                    placeholder="Latitude"
-                    type="number"
-                    value={cityForm.latitude}
-                    onChange={(e) => setCityForm({ ...cityForm, latitude: e.target.value })}
-                  />
-                  <input
-                    className="text-input"
-                    placeholder="Longitude"
-                    type="number"
-                    value={cityForm.longitude}
-                    onChange={(e) => setCityForm({ ...cityForm, longitude: e.target.value })}
-                  />
-                </div>
-                <button className="primary-button" onClick={saveCity} type="button" disabled={isSubmitting}>
-                  {editingCityId ? "Update city" : "Add city"}
-                </button>
-                {editingCityId && (
-                  <button className="ghost-button" onClick={resetCityForm} type="button">
-                    Cancel edit
-                  </button>
-                )}
-              </div>
-
               <div className="list-card">
                 <div className="list-header">
-                  <h3>Saved cities</h3>
-                  <button className="ghost-button" onClick={loadCities} type="button">
-                    Refresh
-                  </button>
+                  <h3>Cities</h3>
                 </div>
-
-                {isLoadingCities ? (
-                  <p className="empty-state">Loading cities...</p>
-                ) : cities.length === 0 ? (
-                  <p className="empty-state">No cities yet. Add your first destination.</p>
+                {cities.length === 0 ? (
+                  <p className="empty-state">No cities available yet.</p>
                 ) : (
                   <div className="city-list">
                     {cities.map((city) => (
@@ -1149,115 +949,328 @@ function App() {
                       >
                         <div>
                           <h4>{city.name}</h4>
-                          <p>{city.country}</p>
-                          {city.bestTimeToVisit && <p>Best time: {city.bestTimeToVisit}</p>}
+                          <p>{city.description}</p>
+                          <p>{city.bestTimeToVisit || "Best time not added yet"}</p>
                         </div>
-
                         <div className="city-actions">
                           <button
                             className="ghost-button"
                             onClick={() => setSelectedCityId(city._id)}
                             type="button"
                           >
-                            Open
+                            Explore
                           </button>
-                          <button
-                            className="ghost-button"
-                            onClick={() => startEditingCity(city)}
-                            type="button"
-                          >
-                            Edit
-                          </button>
-                          <button
-                            className="danger-button"
-                            onClick={() => deleteCity(city._id)}
-                            type="button"
-                          >
-                            Delete
-                          </button>
+                          {isAdmin && (
+                            <>
+                              <button
+                                className="ghost-button"
+                                onClick={() => editCity(city)}
+                                type="button"
+                              >
+                                Edit
+                              </button>
+                              <button
+                                className="danger-button"
+                                onClick={() => deleteCity(city._id)}
+                                type="button"
+                              >
+                                Delete
+                              </button>
+                            </>
+                          )}
                         </div>
                       </article>
                     ))}
                   </div>
                 )}
               </div>
-            </div>
 
-            {selectedCity && (
               <div className="list-card">
                 <div className="list-header">
-                  <div>
-                    <p className="eyebrow">City Details</p>
-                    <h3>{selectedCity.name}</h3>
+                  <h3>City details</h3>
+                  <select
+                    className="text-input city-select"
+                    value={selectedCityId}
+                    onChange={(e) => setSelectedCityId(e.target.value)}
+                  >
+                    <option value="">Select city</option>
+                    {cities.map((city) => (
+                      <option key={city._id} value={city._id}>
+                        {city.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {selectedCity ? (
+                  <>
+                    {selectedCity.imageUrl && (
+                      <div className="photo-grid">
+                        <article className="photo-card">
+                          <img
+                            alt={selectedCity.name}
+                            className="photo-preview"
+                            src={selectedCity.imageUrl}
+                          />
+                          <div className="photo-copy">
+                            <p>
+                              <strong>{selectedCity.name}</strong>
+                            </p>
+                            <p>{selectedCity.description}</p>
+                          </div>
+                        </article>
+                      </div>
+                    )}
+
+                    <div className="detail-grid">
+                      <div>
+                        <strong>Best time</strong>
+                        <p>{selectedCity.bestTimeToVisit || "Not provided"}</p>
+                      </div>
+                      <div>
+                        <strong>Latitude</strong>
+                        <p>{selectedCity.latitude ?? "Not provided"}</p>
+                      </div>
+                      <div>
+                        <strong>Longitude</strong>
+                        <p>{selectedCity.longitude ?? "Not provided"}</p>
+                      </div>
+                      <div>
+                        <strong>Travel tips</strong>
+                        <p>{selectedCity.travelTips || "Not provided"}</p>
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <p className="empty-state">Select a city to see travel information.</p>
+                )}
+              </div>
+            </div>
+
+            {isAdmin && (
+              <div className="community-grid">
+                <div className="form-card">
+                  <div className="section-heading">
+                    <h3>{editingCityId ? "Edit city" : "Add city"}</h3>
+                    <p className="section-copy">
+                      Add weather-ready coordinates, travel tips, and an image to make the city
+                      card richer.
+                    </p>
                   </div>
-                  {selectedCity.latitude && selectedCity.longitude && (
-                    <a
-                      className="secondary-link"
-                      href={`https://www.google.com/maps?q=${selectedCity.latitude},${selectedCity.longitude}`}
-                      rel="noreferrer"
-                      target="_blank"
-                    >
-                      Open map
-                    </a>
+                  <input
+                    className="text-input"
+                    placeholder="City name"
+                    value={cityForm.name}
+                    onChange={(e) =>
+                      setCityForm((current) => ({ ...current, name: e.target.value }))
+                    }
+                  />
+                  <textarea
+                    className="text-input text-area"
+                    placeholder="City description"
+                    value={cityForm.description}
+                    onChange={(e) =>
+                      setCityForm((current) => ({ ...current, description: e.target.value }))
+                    }
+                  />
+                  <input
+                    className="text-input"
+                    placeholder="Best time to visit"
+                    value={cityForm.bestTimeToVisit}
+                    onChange={(e) =>
+                      setCityForm((current) => ({
+                        ...current,
+                        bestTimeToVisit: e.target.value
+                      }))
+                    }
+                  />
+                  <textarea
+                    className="text-input text-area"
+                    placeholder="Travel tips"
+                    value={cityForm.travelTips}
+                    onChange={(e) =>
+                      setCityForm((current) => ({ ...current, travelTips: e.target.value }))
+                    }
+                  />
+                  <div className="two-column">
+                    <input
+                      className="text-input"
+                      placeholder="Latitude"
+                      step="any"
+                      type="number"
+                      value={cityForm.latitude}
+                      onChange={(e) =>
+                        setCityForm((current) => ({ ...current, latitude: e.target.value }))
+                      }
+                    />
+                    <input
+                      className="text-input"
+                      placeholder="Longitude"
+                      step="any"
+                      type="number"
+                      value={cityForm.longitude}
+                      onChange={(e) =>
+                        setCityForm((current) => ({ ...current, longitude: e.target.value }))
+                      }
+                    />
+                  </div>
+                  <input
+                    className="text-input"
+                    placeholder="City image URL"
+                    value={cityForm.imageUrl}
+                    onChange={(e) =>
+                      setCityForm((current) => ({ ...current, imageUrl: e.target.value }))
+                    }
+                  />
+                  <button className="primary-button" onClick={saveCity} type="button">
+                    {editingCityId ? "Update city" : "Add city"}
+                  </button>
+                  {editingCityId && (
+                    <button className="ghost-button" onClick={resetCityForm} type="button">
+                      Cancel edit
+                    </button>
                   )}
                 </div>
-                <p className="section-copy">{selectedCity.description || "No description added yet."}</p>
-                <div className="detail-rail">
-                  <article className="rail-card">
-                    <span>Current focus</span>
-                    <strong>{selectedCity.country || "Country pending"}</strong>
-                  </article>
-                  <article className="rail-card">
-                    <span>Places in city</span>
-                    <strong>{attractions.length}</strong>
-                  </article>
-                  <article className="rail-card">
-                    <span>Saved overall</span>
-                    <strong>{favorites.length}</strong>
-                  </article>
-                </div>
-                <div className="detail-grid">
-                  <div>
-                    <strong>Best time</strong>
-                    <p>{selectedCity.bestTimeToVisit || "Not specified"}</p>
-                  </div>
-                  <div>
-                    <strong>Coordinates</strong>
-                    <p>
-                      {selectedCity.latitude && selectedCity.longitude
-                        ? `${selectedCity.latitude}, ${selectedCity.longitude}`
-                        : "Not specified"}
+
+                <div className="form-card">
+                  <div className="section-heading">
+                    <h3>{editingAttractionId ? "Edit attraction" : "Add attraction"}</h3>
+                    <p className="section-copy">
+                      Include timings, ticket price, and map link so users can plan
+                      visits realistically.
                     </p>
                   </div>
-                  <div>
-                    <strong>Weather</strong>
-                    <p>
-                      {isLoadingWeather
-                        ? "Loading..."
-                        : weather
-                          ? `${weather.temperature_2m}°C, wind ${weather.wind_speed_10m} km/h`
-                          : "Add coordinates to see live weather"}
-                    </p>
+                  <select
+                    className="text-input"
+                    value={attractionForm.cityId}
+                    onChange={(e) =>
+                      setAttractionForm((current) => ({ ...current, cityId: e.target.value }))
+                    }
+                  >
+                    <option value="">Select city</option>
+                    {cities.map((city) => (
+                      <option key={city._id} value={city._id}>
+                        {city.name}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    className="text-input"
+                    placeholder="Attraction name"
+                    value={attractionForm.name}
+                    onChange={(e) =>
+                      setAttractionForm((current) => ({ ...current, name: e.target.value }))
+                    }
+                  />
+                  <textarea
+                    className="text-input text-area"
+                    placeholder="Attraction description"
+                    value={attractionForm.description}
+                    onChange={(e) =>
+                      setAttractionForm((current) => ({
+                        ...current,
+                        description: e.target.value
+                      }))
+                    }
+                  />
+                  <div className="two-column">
+                    <input
+                      className="text-input"
+                      placeholder="Category"
+                      value={attractionForm.category}
+                      onChange={(e) =>
+                        setAttractionForm((current) => ({
+                          ...current,
+                          category: e.target.value
+                        }))
+                      }
+                    />
                   </div>
+                  <input
+                    className="text-input"
+                    placeholder="Location"
+                    value={attractionForm.location}
+                    onChange={(e) =>
+                      setAttractionForm((current) => ({
+                        ...current,
+                        location: e.target.value
+                      }))
+                    }
+                  />
+                  <div className="two-column">
+                    <input
+                      className="text-input"
+                      placeholder="Timings"
+                      value={attractionForm.timings}
+                      onChange={(e) =>
+                        setAttractionForm((current) => ({
+                          ...current,
+                          timings: e.target.value
+                        }))
+                      }
+                    />
+                    <input
+                      className="text-input"
+                      placeholder="Ticket price"
+                      value={attractionForm.ticketPrice}
+                      onChange={(e) =>
+                        setAttractionForm((current) => ({
+                          ...current,
+                          ticketPrice: e.target.value
+                        }))
+                      }
+                    />
+                  </div>
+                  <input
+                    className="text-input"
+                    placeholder="Map URL"
+                    value={attractionForm.mapUrl}
+                    onChange={(e) =>
+                      setAttractionForm((current) => ({ ...current, mapUrl: e.target.value }))
+                    }
+                  />
+                  <button className="primary-button" onClick={saveAttraction} type="button">
+                    {editingAttractionId ? "Update attraction" : "Add attraction"}
+                  </button>
+                  {editingAttractionId && (
+                    <button className="ghost-button" onClick={resetAttractionForm} type="button">
+                      Cancel edit
+                    </button>
+                  )}
                 </div>
               </div>
             )}
 
-            <div className="attractions-panel">
-              <div className="dashboard-header">
-                <div>
-                  <p className="eyebrow">Explore Attractions</p>
-                  <h2>Attractions</h2>
-                </div>
+            <div className="list-card attractions-panel">
+              <div className="list-header">
+                <h3>Explore attractions</h3>
+              </div>
+              <div className="filter-row">
+                <input
+                  className="text-input"
+                  placeholder="Search by attraction name or location"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
                 <select
-                  className="text-input city-select"
-                  value={selectedCityId}
-                  onChange={(e) => {
-                    setSelectedCityId(e.target.value);
-                    resetAttractionForm();
-                  }}
+                  className="text-input"
+                  value={categoryFilter}
+                  onChange={(e) => setCategoryFilter(e.target.value)}
                 >
-                  <option value="">Select city</option>
+                  {attractionCategories.map((category) => (
+                    <option key={category} value={category}>
+                      {category}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="filter-row">
+                <select
+                  className="text-input"
+                  value={selectedCityId}
+                  onChange={(e) => setSelectedCityId(e.target.value)}
+                >
+                  <option value="">All cities</option>
                   {cities.map((city) => (
                     <option key={city._id} value={city._id}>
                       {city.name}
@@ -1267,99 +1280,26 @@ function App() {
               </div>
 
               <div className="dashboard-grid attraction-grid">
-                <div className="form-card">
-                  <div className="section-heading">
-                    <p className="eyebrow">Curate Experiences</p>
-                    <h3>{editingAttractionId ? "Edit attraction" : "Add attraction"}</h3>
-                  </div>
-                  <input
-                    className="text-input"
-                    placeholder="Attraction name"
-                    value={attractionForm.name}
-                    onChange={(e) => setAttractionForm({ ...attractionForm, name: e.target.value })}
-                  />
-                  <input
-                    className="text-input"
-                    placeholder="Category"
-                    value={attractionForm.category}
-                    onChange={(e) => setAttractionForm({ ...attractionForm, category: e.target.value })}
-                  />
-                  <input
-                    className="text-input"
-                    placeholder="Location"
-                    value={attractionForm.location}
-                    onChange={(e) => setAttractionForm({ ...attractionForm, location: e.target.value })}
-                  />
-                  <input
-                    className="text-input"
-                    placeholder="Timings"
-                    value={attractionForm.timings}
-                    onChange={(e) => setAttractionForm({ ...attractionForm, timings: e.target.value })}
-                  />
-                  <input
-                    className="text-input"
-                    placeholder="Ticket price"
-                    value={attractionForm.ticketPrice}
-                    onChange={(e) => setAttractionForm({ ...attractionForm, ticketPrice: e.target.value })}
-                  />
-                  <input
-                    className="text-input"
-                    placeholder="Map URL"
-                    value={attractionForm.mapUrl}
-                    onChange={(e) => setAttractionForm({ ...attractionForm, mapUrl: e.target.value })}
-                  />
-                  <textarea
-                    className="text-input text-area"
-                    placeholder="Description"
-                    value={attractionForm.description}
-                    onChange={(e) => setAttractionForm({ ...attractionForm, description: e.target.value })}
-                  />
-                  <button className="primary-button" onClick={saveAttraction} type="button" disabled={isSubmitting}>
-                    {editingAttractionId ? "Update attraction" : "Add attraction"}
-                  </button>
-                  {editingAttractionId && (
-                    <button className="ghost-button" onClick={resetAttractionForm} type="button">
-                      Cancel edit
-                    </button>
-                  )}
-                </div>
-
                 <div className="list-card">
-                  <div className="filter-row">
-                    <input
-                      className="text-input"
-                      placeholder="Search attractions"
-                      value={attractionSearch}
-                      onChange={(e) => setAttractionSearch(e.target.value)}
-                    />
-                    <select
-                      className="text-input"
-                      value={categoryFilter}
-                      onChange={(e) => setCategoryFilter(e.target.value)}
-                    >
-                      {categoryOptions.map((option) => (
-                        <option key={option} value={option}>
-                          {option}
-                        </option>
-                      ))}
-                    </select>
+                  <div className="list-header">
+                    <h3>Places</h3>
                   </div>
-
-                  {isLoadingAttractions ? (
-                    <p className="empty-state">Loading attractions...</p>
-                  ) : filteredAttractions.length === 0 ? (
-                    <p className="empty-state">No attractions match the current filters.</p>
+                  {filteredAttractions.length === 0 ? (
+                    <p className="empty-state">No attractions match these filters.</p>
                   ) : (
                     <div className="city-list">
                       {filteredAttractions.map((attraction) => (
                         <article
-                          className={`city-item attraction-item ${selectedAttractionId === attraction._id ? "selected-card" : ""}`}
+                          className={`city-item attraction-item ${
+                            selectedAttractionId === attraction._id ? "selected-card" : ""
+                          }`}
                           key={attraction._id}
                         >
                           <div>
                             <h4>{attraction.name}</h4>
-                            <p>{[attraction.category, attraction.location].filter(Boolean).join(" • ")}</p>
-                            {attraction.ticketPrice && <p>Ticket: {attraction.ticketPrice}</p>}
+                            <p>{attraction.description}</p>
+                            <p>{attraction.location}</p>
+                            <p>{attraction.category || "Category not added"}</p>
                           </div>
                           <div className="city-actions">
                             <button
@@ -1370,110 +1310,130 @@ function App() {
                               Open
                             </button>
                             <button
-                              className="ghost-button"
-                              onClick={() => startEditingAttraction(attraction)}
-                              type="button"
-                            >
-                              Edit
-                            </button>
-                            <button
-                              className="ghost-button"
+                              className="secondary-button"
                               onClick={() => toggleFavorite(attraction._id)}
                               type="button"
                             >
-                              {favoriteIds.has(attraction._id) ? "Unsave" : "Save"}
+                              {favoriteAttractionIds.has(attraction._id)
+                                ? "Saved"
+                                : "Save place"}
                             </button>
-                            <button
-                              className="danger-button"
-                              onClick={() => deleteAttraction(attraction._id)}
-                              type="button"
-                            >
-                              Delete
-                            </button>
+                            {isAdmin && (
+                              <>
+                                <button
+                                  className="ghost-button"
+                                  onClick={() => editAttraction(attraction)}
+                                  type="button"
+                                >
+                                  Edit
+                                </button>
+                                <button
+                                  className="danger-button"
+                                  onClick={() => deleteAttraction(attraction._id)}
+                                  type="button"
+                                >
+                                  Delete
+                                </button>
+                              </>
+                            )}
                           </div>
                         </article>
                       ))}
                     </div>
                   )}
                 </div>
+
+                <div className="list-card">
+                  <div className="list-header">
+                    <h3>Place details</h3>
+                  </div>
+                  {selectedAttraction ? (
+                    <>
+                      <div className="detail-grid">
+                        <div>
+                          <strong>Category</strong>
+                          <p>{selectedAttraction.category || "Not provided"}</p>
+                        </div>
+                        <div>
+                          <strong>Timings</strong>
+                          <p>{selectedAttraction.timings || "Not provided"}</p>
+                        </div>
+                        <div>
+                          <strong>Ticket price</strong>
+                          <p>{selectedAttraction.ticketPrice || "Not provided"}</p>
+                        </div>
+                      </div>
+
+                      <div className="detail-rail">
+                        <article className="rail-card">
+                          <span>Map</span>
+                          <strong>
+                            {selectedAttraction.mapUrl ? (
+                              <a
+                                className="secondary-link"
+                                href={selectedAttraction.mapUrl}
+                                rel="noreferrer"
+                                target="_blank"
+                              >
+                                Open map
+                              </a>
+                            ) : (
+                              "Map not added"
+                            )}
+                          </strong>
+                        </article>
+                        <article className="rail-card">
+                          <span>Rating</span>
+                          <strong>{selectedAttractionAverageRating}</strong>
+                        </article>
+                        <article className="rail-card">
+                          <span>Reviews</span>
+                          <strong>{selectedAttractionReviewsCount}</strong>
+                        </article>
+                      </div>
+                    </>
+                  ) : (
+                    <p className="empty-state">Choose an attraction to view details.</p>
+                  )}
+                </div>
               </div>
             </div>
 
-            {selectedAttraction && (
+            <div className="community-grid">
               <div className="list-card">
                 <div className="list-header">
-                  <div>
-                    <p className="eyebrow">Place Details</p>
-                    <h3>{selectedAttraction.name}</h3>
-                  </div>
-                  <div className="city-actions">
-                    <button
-                      className="ghost-button"
-                      onClick={() => toggleFavorite(selectedAttraction._id)}
-                      type="button"
-                    >
-                      {favoriteIds.has(selectedAttraction._id) ? "Remove favorite" : "Save place"}
-                    </button>
-                    {selectedAttraction.mapUrl && (
-                      <a
-                        className="secondary-link"
-                        href={selectedAttraction.mapUrl}
-                        rel="noreferrer"
-                        target="_blank"
-                      >
-                        Open map
-                      </a>
-                    )}
-                  </div>
+                  <h3>Traveler reviews</h3>
                 </div>
-                <p className="section-copy">
-                  {selectedAttraction.description || "No description added yet."}
-                </p>
-                <div className="detail-rail">
-                  <article className="rail-card">
-                    <span>Location</span>
-                    <strong>{selectedAttraction.location || "To be added"}</strong>
-                  </article>
-                  <article className="rail-card">
-                    <span>Favorite status</span>
-                    <strong>{favoriteIds.has(selectedAttraction._id) ? "Saved" : "Not saved"}</strong>
-                  </article>
-                  <article className="rail-card">
-                    <span>Gallery items</span>
-                    <strong>{photos.length}</strong>
-                  </article>
-                </div>
-                <div className="detail-grid">
-                  <div>
-                    <strong>Category</strong>
-                    <p>{selectedAttraction.category || "Not specified"}</p>
+                {filteredReviews.length === 0 ? (
+                  <p className="empty-state">No reviews yet for this attraction.</p>
+                ) : (
+                  <div className="city-list">
+                    {filteredReviews.map((review) => (
+                      <article className="city-item attraction-item" key={review._id}>
+                        <div>
+                          <h4>{review.userId?.name || "Traveler"}</h4>
+                          <p>{review.rating}/5 stars</p>
+                          <p>{review.comment}</p>
+                        </div>
+                      </article>
+                    ))}
                   </div>
-                  <div>
-                    <strong>Timings</strong>
-                    <p>{selectedAttraction.timings || "Not specified"}</p>
-                  </div>
-                  <div>
-                    <strong>Ticket price</strong>
-                    <p>{selectedAttraction.ticketPrice || "Not specified"}</p>
-                  </div>
-                  <div>
-                    <strong>Rating</strong>
-                    <p>{averageRating ? `${averageRating}/5` : "No reviews yet"}</p>
-                  </div>
-                </div>
+                )}
               </div>
-            )}
 
-            <div className="community-grid">
               <div className="form-card">
                 <div className="section-heading">
-                  <p className="eyebrow">Traveler Notes</p>
-                  <h3>{editingReviewId ? "Edit review" : "Add review"}</h3>
+                  <h3>Add review</h3>
+                  <p className="section-copy">
+                    Logged-in users can leave a rating and comment for the selected attraction.
+                  </p>
                 </div>
                 <select
                   className="text-input"
                   value={reviewForm.rating}
-                  onChange={(e) => setReviewForm({ ...reviewForm, rating: e.target.value })}
+                  onChange={(e) =>
+                    setReviewForm((current) => ({ ...current, rating: e.target.value }))
+                  }
                 >
                   <option value="5">5 stars</option>
                   <option value="4">4 stars</option>
@@ -1483,125 +1443,20 @@ function App() {
                 </select>
                 <textarea
                   className="text-input text-area"
-                  placeholder="Review comment"
+                  placeholder="Write your review"
                   value={reviewForm.comment}
-                  onChange={(e) => setReviewForm({ ...reviewForm, comment: e.target.value })}
+                  onChange={(e) =>
+                    setReviewForm((current) => ({ ...current, comment: e.target.value }))
+                  }
                 />
-                <button className="primary-button" onClick={saveReview} type="button" disabled={isSubmitting}>
-                  {editingReviewId ? "Update review" : "Add review"}
+                <button
+                  className="primary-button"
+                  onClick={addReview}
+                  type="button"
+                  disabled={!selectedAttractionId}
+                >
+                  Add review
                 </button>
-                {editingReviewId && (
-                  <button className="ghost-button" onClick={resetReviewForm} type="button">
-                    Cancel edit
-                  </button>
-                )}
-              </div>
-
-              <div className="form-card">
-                <div className="section-heading">
-                  <p className="eyebrow">Visual Memory</p>
-                  <h3>{editingPhotoId ? "Edit photo" : "Add photo link"}</h3>
-                </div>
-                <input
-                  className="text-input"
-                  placeholder="Image URL"
-                  value={photoForm.imageUrl}
-                  onChange={(e) => setPhotoForm({ ...photoForm, imageUrl: e.target.value })}
-                />
-                <textarea
-                  className="text-input text-area"
-                  placeholder="Caption"
-                  value={photoForm.caption}
-                  onChange={(e) => setPhotoForm({ ...photoForm, caption: e.target.value })}
-                />
-                <button className="primary-button" onClick={savePhoto} type="button" disabled={isSubmitting}>
-                  {editingPhotoId ? "Update photo" : "Add photo"}
-                </button>
-                {editingPhotoId && (
-                  <button className="ghost-button" onClick={resetPhotoForm} type="button">
-                    Cancel edit
-                  </button>
-                )}
-              </div>
-            </div>
-
-            <div className="community-grid">
-              <div className="list-card">
-                <div className="list-header">
-                  <h3>Traveler reviews</h3>
-                  <span>{isLoadingReviews ? "Loading..." : `${reviews.length} total`}</span>
-                </div>
-                {reviews.length === 0 ? (
-                  <p className="empty-state">No reviews yet.</p>
-                ) : (
-                  <div className="city-list">
-                    {reviews.map((review) => (
-                      <article className="city-item attraction-item" key={review._id}>
-                        <div>
-                          <h4>{review.rating}/5 stars</h4>
-                          <p>{review.comment || "No comment provided."}</p>
-                        </div>
-                        <div className="city-actions">
-                          <button
-                            className="ghost-button"
-                            onClick={() => startEditingReview(review)}
-                            type="button"
-                          >
-                            Edit
-                          </button>
-                          <button
-                            className="danger-button"
-                            onClick={() => deleteReview(review._id)}
-                            type="button"
-                          >
-                            Delete
-                          </button>
-                        </div>
-                      </article>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <div className="list-card">
-                <div className="list-header">
-                  <h3>Photo gallery</h3>
-                  <span>{isLoadingPhotos ? "Loading..." : `${photos.length} items`}</span>
-                </div>
-                {photos.length === 0 ? (
-                  <p className="empty-state">No gallery items yet.</p>
-                ) : (
-                  <div className="photo-grid">
-                    {photos.map((photo) => (
-                      <article className="photo-card" key={photo._id}>
-                        <img
-                          alt={photo.caption || "Attraction"}
-                          className="photo-preview"
-                          src={photo.imageUrl}
-                        />
-                        <div className="photo-copy">
-                          <p>{photo.caption || "Untitled photo"}</p>
-                          <div className="city-actions">
-                            <button
-                              className="ghost-button"
-                              onClick={() => startEditingPhoto(photo)}
-                              type="button"
-                            >
-                              Edit
-                            </button>
-                            <button
-                              className="danger-button"
-                              onClick={() => deletePhoto(photo._id)}
-                              type="button"
-                            >
-                              Delete
-                            </button>
-                          </div>
-                        </div>
-                      </article>
-                    ))}
-                  </div>
-                )}
               </div>
             </div>
 
@@ -1609,7 +1464,6 @@ function App() {
               <div className="list-card">
                 <div className="list-header">
                   <h3>Saved favorites</h3>
-                  <span>{isLoadingFavorites ? "Loading..." : `${favorites.length} saved`}</span>
                 </div>
                 {favorites.length === 0 ? (
                   <p className="empty-state">No saved places yet.</p>
@@ -1618,18 +1472,28 @@ function App() {
                     {favorites.map((favorite) => (
                       <article className="city-item attraction-item" key={favorite._id}>
                         <div>
-                          <h4>{favorite.attractionId?.name || "Place removed"}</h4>
-                          <p>{favorite.attractionId?.location || "Location unavailable"}</p>
+                          <h4>{favorite.attractionId?.name || "Attraction"}</h4>
+                          <p>{favorite.attractionId?.cityId?.name || "City not available"}</p>
+                          <p>{favorite.attractionId?.location || "Location not available"}</p>
                         </div>
-                        {favorite.attractionId && (
+                        <div className="city-actions">
+                          <button
+                            className="ghost-button"
+                            onClick={() =>
+                              setSelectedAttractionId(getIdValue(favorite.attractionId))
+                            }
+                            type="button"
+                          >
+                            Open
+                          </button>
                           <button
                             className="danger-button"
-                            onClick={() => toggleFavorite(favorite.attractionId._id)}
+                            onClick={() => toggleFavorite(getIdValue(favorite.attractionId))}
                             type="button"
                           >
                             Remove
                           </button>
-                        )}
+                        </div>
                       </article>
                     ))}
                   </div>
@@ -1638,38 +1502,57 @@ function App() {
 
               <div className="form-card">
                 <div className="section-heading">
-                  <p className="eyebrow">Itinerary Builder</p>
-                  <h3>{editingBookingId ? "Edit booking" : "Plan a visit"}</h3>
+                  <h3>Ticket booking & itinerary</h3>
+                  <p className="section-copy">
+                    Plan a visit, choose ticket count, and track your itinerary status.
+                  </p>
                 </div>
                 <select
                   className="text-input"
                   value={bookingForm.attractionId}
-                  onChange={(e) => setBookingForm({ ...bookingForm, attractionId: e.target.value })}
+                  onChange={(e) =>
+                    setBookingForm((current) => ({
+                      ...current,
+                      attractionId: e.target.value
+                    }))
+                  }
                 >
                   <option value="">Select attraction</option>
-                  {attractions.map((attraction) => (
+                  {filteredAttractions.map((attraction) => (
                     <option key={attraction._id} value={attraction._id}>
                       {attraction.name}
                     </option>
                   ))}
                 </select>
-                <input
-                  className="text-input"
-                  type="date"
-                  value={bookingForm.visitDate}
-                  onChange={(e) => setBookingForm({ ...bookingForm, visitDate: e.target.value })}
-                />
-                <input
-                  className="text-input"
-                  type="number"
-                  min="1"
-                  value={bookingForm.travelers}
-                  onChange={(e) => setBookingForm({ ...bookingForm, travelers: e.target.value })}
-                />
+                <div className="two-column">
+                  <input
+                    className="text-input"
+                    type="date"
+                    value={bookingForm.visitDate}
+                    onChange={(e) =>
+                      setBookingForm((current) => ({
+                        ...current,
+                        visitDate: e.target.value
+                      }))
+                    }
+                  />
+                  <input
+                    className="text-input"
+                    min="1"
+                    placeholder="Tickets"
+                    type="number"
+                    value={bookingForm.tickets}
+                    onChange={(e) =>
+                      setBookingForm((current) => ({ ...current, tickets: e.target.value }))
+                    }
+                  />
+                </div>
                 <select
                   className="text-input"
                   value={bookingForm.status}
-                  onChange={(e) => setBookingForm({ ...bookingForm, status: e.target.value })}
+                  onChange={(e) =>
+                    setBookingForm((current) => ({ ...current, status: e.target.value }))
+                  }
                 >
                   <option value="Planned">Planned</option>
                   <option value="Booked">Booked</option>
@@ -1677,25 +1560,39 @@ function App() {
                 </select>
                 <textarea
                   className="text-input text-area"
-                  placeholder="Notes"
+                  placeholder="Notes for itinerary"
                   value={bookingForm.notes}
-                  onChange={(e) => setBookingForm({ ...bookingForm, notes: e.target.value })}
+                  onChange={(e) =>
+                    setBookingForm((current) => ({ ...current, notes: e.target.value }))
+                  }
                 />
-                <button className="primary-button" onClick={saveBooking} type="button" disabled={isSubmitting}>
-                  {editingBookingId ? "Update booking" : "Create booking"}
+                <div className="detail-grid">
+                  <div>
+                    <strong>Selected place</strong>
+                    <p>{selectedAttraction?.name || "No attraction selected"}</p>
+                  </div>
+                  <div>
+                    <strong>Ticket price</strong>
+                    <p>{selectedAttraction?.ticketPrice || "Not available"}</p>
+                  </div>
+                  <div>
+                    <strong>Ticket estimate</strong>
+                    <p>{estimatedTicketTotal ? `₹${estimatedTicketTotal}` : "Not available"}</p>
+                  </div>
+                  <div>
+                    <strong>Status</strong>
+                    <p>{bookingForm.status}</p>
+                  </div>
+                </div>
+                <button className="primary-button" onClick={createBooking} type="button">
+                  Book / add to itinerary
                 </button>
-                {editingBookingId && (
-                  <button className="ghost-button" onClick={resetBookingForm} type="button">
-                    Cancel edit
-                  </button>
-                )}
               </div>
             </div>
 
             <div className="list-card">
               <div className="list-header">
-                <h3>My bookings</h3>
-                <span>{isLoadingBookings ? "Loading..." : `${bookings.length} planned`}</span>
+                <h3>My bookings & itinerary</h3>
               </div>
               {bookings.length === 0 ? (
                 <p className="empty-state">No bookings planned yet.</p>
@@ -1704,19 +1601,35 @@ function App() {
                   {bookings.map((booking) => (
                     <article className="city-item attraction-item" key={booking._id}>
                       <div>
-                        <h4>{booking.attractionId?.name || "Place removed"}</h4>
+                        <h4>{booking.attractionId?.name || "Attraction"}</h4>
+                        <p>{booking.attractionId?.cityId?.name || "City not available"}</p>
                         <p>
-                          {formatVisitDate(booking.visitDate)} • {booking.travelers} traveler(s) • {booking.status}
+                          Visit date: {booking.visitDate} • Tickets: {booking.tickets}
                         </p>
+                        <p>Status: {booking.status}</p>
                         {booking.notes && <p>{booking.notes}</p>}
                       </div>
                       <div className="city-actions">
                         <button
                           className="ghost-button"
-                          onClick={() => startEditingBooking(booking)}
+                          onClick={() => updateBookingStatus(booking, "Planned")}
                           type="button"
                         >
-                          Edit
+                          Planned
+                        </button>
+                        <button
+                          className="secondary-button"
+                          onClick={() => updateBookingStatus(booking, "Booked")}
+                          type="button"
+                        >
+                          Booked
+                        </button>
+                        <button
+                          className="ghost-button"
+                          onClick={() => updateBookingStatus(booking, "Visited")}
+                          type="button"
+                        >
+                          Visited
                         </button>
                         <button
                           className="danger-button"

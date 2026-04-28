@@ -5,5 +5,7 @@ test("renders login heading", () => {
   render(<App />);
   const headingElement = screen.getByRole("heading", { name: /welcome back/i });
   expect(headingElement).toBeInTheDocument();
-  expect(screen.getByText(/sign in to open your travel planner/i)).toBeInTheDocument();
+  expect(
+    screen.getByText(/log in to review attractions, save places, and manage your itinerary/i)
+  ).toBeInTheDocument();
 });

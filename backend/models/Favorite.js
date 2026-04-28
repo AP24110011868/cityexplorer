@@ -2,13 +2,14 @@ const mongoose = require("mongoose");
 
 const favoriteSchema = new mongoose.Schema(
   {
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true
+    },
     attractionId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Attraction",
-      required: true
-    },
-    userId: {
-      type: String,
       required: true
     }
   },
@@ -17,6 +18,6 @@ const favoriteSchema = new mongoose.Schema(
   }
 );
 
-favoriteSchema.index({ attractionId: 1, userId: 1 }, { unique: true });
+favoriteSchema.index({ userId: 1, attractionId: 1 }, { unique: true });
 
 module.exports = mongoose.model("Favorite", favoriteSchema);

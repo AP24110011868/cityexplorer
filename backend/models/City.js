@@ -7,17 +7,17 @@ const citySchema = new mongoose.Schema(
       required: true,
       trim: true
     },
-    country: {
+    description: {
       type: String,
       required: true,
       trim: true
     },
-    description: {
+    bestTimeToVisit: {
       type: String,
       default: "",
       trim: true
     },
-    bestTimeToVisit: {
+    travelTips: {
       type: String,
       default: "",
       trim: true
@@ -30,9 +30,10 @@ const citySchema = new mongoose.Schema(
       type: Number,
       default: null
     },
-    userId: {
+    imageUrl: {
       type: String,
-      required: true
+      default: "",
+      trim: true
     }
   },
   {
@@ -40,6 +41,4 @@ const citySchema = new mongoose.Schema(
   }
 );
 
-const City = mongoose.model("City", citySchema);
-
-module.exports = City;
+module.exports = mongoose.model("City", citySchema);

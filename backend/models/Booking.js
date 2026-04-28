@@ -2,13 +2,14 @@ const mongoose = require("mongoose");
 
 const bookingSchema = new mongoose.Schema(
   {
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true
+    },
     attractionId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Attraction",
-      required: true
-    },
-    userId: {
-      type: String,
       required: true
     },
     visitDate: {
@@ -16,7 +17,7 @@ const bookingSchema = new mongoose.Schema(
       required: true,
       trim: true
     },
-    travelers: {
+    tickets: {
       type: Number,
       default: 1,
       min: 1
@@ -28,8 +29,8 @@ const bookingSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      default: "Planned",
-      trim: true
+      enum: ["Planned", "Booked", "Visited"],
+      default: "Planned"
     }
   },
   {
